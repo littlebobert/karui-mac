@@ -273,57 +273,6 @@ private struct GeneratedTriageDecisionTagged {
     let tags: [String]
 }
 
-/// The same decision with a deadline, generated last so the category never depends
-/// on it. Used only while deadline reminders are on: the extra fields cost time the
-/// background model budget doesn't always have.
-@available(iOS 26.0, macOS 26.0, *)
-@Generable
-private struct GeneratedTriageDecisionWithDeadline {
-    @Guide(description: "What the notification is and what, if anything, it asks of the user and by when. Plain language, at most 20 words")
-    let reason: String
-
-    @Guide(description: "The notification handling decision that follows from the reason")
-    let category: GeneratedTriageCategory
-
-    @Guide(description: "Confidence from 0.0 through 1.0", .range(0.0...1.0))
-    let confidence: Double
-
-    @Guide(description: "How much the user would want to read this later, from 1 through 5", .range(1...5))
-    let interest: Int
-
-    @Guide(description: "What the user must do by a certain day, at most 8 words. Empty when nothing is asked of the user by a certain day")
-    let task: String
-
-    @Guide(description: "The day the task is due, as YYYY-MM-DD. Empty when there is no task")
-    let dueDate: String
-}
-
-/// The deadline decision with search tags.
-@available(iOS 26.0, macOS 26.0, *)
-@Generable
-private struct GeneratedTriageDecisionWithDeadlineTagged {
-    @Guide(description: "What the notification is and what, if anything, it asks of the user and by when. Plain language, at most 20 words")
-    let reason: String
-
-    @Guide(description: "The notification handling decision that follows from the reason")
-    let category: GeneratedTriageCategory
-
-    @Guide(description: "Confidence from 0.0 through 1.0", .range(0.0...1.0))
-    let confidence: Double
-
-    @Guide(description: "How much the user would want to read this later, from 1 through 5", .range(1...5))
-    let interest: Int
-
-    @Guide(description: "What the user must do by a certain day, at most 8 words. Empty when nothing is asked of the user by a certain day")
-    let task: String
-
-    @Guide(description: "The day the task is due, as YYYY-MM-DD. Empty when there is no task")
-    let dueDate: String
-
-    @Guide(description: "Three to five search tags of one to three words, specific to what the notification is about, each in every language the instructions list")
-    let tags: [String]
-}
-
 /// Whether a notification is one expected item (`ExpectedItems.matchInput`), asked
 /// on its own before sorting. What it is and what it lacks come first, so the answer
 /// follows from them: without `missing`, the Mac's model took a subreddit's post
@@ -343,7 +292,6 @@ private struct GeneratedExpectedMatch {
     let isIt: Bool
 }
 
-/// A deadline on its own, for a notification the rules sorted without the model.
 @available(iOS 26.0, macOS 26.0, *)
 public struct FoundationModelClassifier: NotificationClassifying {
     public static let logger = Logger(subsystem: "com.justin.henry.karui", category: "Classifier")
@@ -403,14 +351,9 @@ public struct FoundationModelClassifier: NotificationClassifying {
     /// What the model is given for a notification: the session's instructions, and the
     /// prompt.
     public func modelInput(for notification: NotificationInput, policy: TriagePolicy, now: Date = .now, locale: Locale = .current) -> (instructions: String, prompt: String) {
-        let extractsDeadline = policy.deadlineRemindersEnabled
-        let receivedAt = notification.receivedAt ?? now
         var instructions = TriageInstructions.text(reasonLanguageInstruction: TriageInstructions.reasonLanguageInstruction(locale: locale))
         if policy.tagsWhenSorting {
             instructions += "\n" + SearchTags.instructions(languages: SearchTags.languages(readLanguages: policy.readLanguages, locale: locale))
-        }
-        if extractsDeadline {
-            instructions += "\n" + DeadlineExtraction.instructions
         }
         let calendarContext = environment.calendarContext(notification)
         let vipIdentityContext = VIPPromptContextFormatter.format(identities: policy.vipIdentities)
@@ -442,10 +385,7 @@ public struct FoundationModelClassifier: NotificationClassifying {
         Notification:
         \(NotificationPromptFormatter.format(notification, isImportantApp: isImportantApp, userNames: policy.commaSeparatedValues(from: policy.userNames), isKnownCorrespondent: KnownCorrespondents.name(for: notification, policy: policy, match: environment.correspondentMatch) != nil, now: now))
         """
-        let prompt = extractsDeadline
-            ? triagePrompt + "\n" + DeadlineExtraction.datesPromptLine(receivedAt: receivedAt)
-            : triagePrompt
-        return (instructions, prompt)
+        return (instructions, triagePrompt)
     }
 
     private func classifyWithFoundationModel(
@@ -466,9 +406,7 @@ public struct FoundationModelClassifier: NotificationClassifying {
         }
         let (instructions, prompt) = modelInput(for: notification, policy: policy, now: now, locale: locale)
         let session = makeSession?(instructions) ?? LanguageModelSession(model: model, instructions: instructions)
-        let extractsDeadline = policy.deadlineRemindersEnabled
         let tagsWhenSorting = policy.tagsWhenSorting
-        let receivedAt = notification.receivedAt ?? now
 
         let (appState, deviceState) = await environment.conditions()
         let start = ContinuousClock.now
@@ -493,36 +431,20 @@ public struct FoundationModelClassifier: NotificationClassifying {
                         ))
                     }
                 }
-                switch (extractsDeadline, tagsWhenSorting) {
-                case (true, true):
-                    let decision = try await session.respond(to: prompt, generating: GeneratedTriageDecisionWithDeadlineTagged.self).content
-                    var result = Self.modelResult(
-                        category: decision.category, confidence: decision.confidence, reason: decision.reason,
-                        interest: decision.interest, tags: decision.tags
-                    )
-                    result.deadline = DeadlineExtraction.deadline(task: decision.task, dueDate: decision.dueDate, receivedAt: receivedAt)
-                    return Result<TriageResult, any Error>.success(result)
-                case (true, false):
-                    let decision = try await session.respond(to: prompt, generating: GeneratedTriageDecisionWithDeadline.self).content
-                    var result = Self.modelResult(
-                        category: decision.category, confidence: decision.confidence, reason: decision.reason,
-                        interest: decision.interest, tags: nil
-                    )
-                    result.deadline = DeadlineExtraction.deadline(task: decision.task, dueDate: decision.dueDate, receivedAt: receivedAt)
-                    return .success(result)
-                case (false, true):
+                // No deadline is asked for here: a reminder is only ever made from
+                // Private Cloud Compute's answer, which is asked when the text names a day.
+                if tagsWhenSorting {
                     let decision = try await session.respond(to: prompt, generating: GeneratedTriageDecisionTagged.self).content
                     return .success(Self.modelResult(
                         category: decision.category, confidence: decision.confidence, reason: decision.reason,
                         interest: decision.interest, tags: decision.tags
                     ))
-                case (false, false):
-                    let decision = try await session.respond(to: prompt, generating: GeneratedTriageDecision.self).content
-                    return .success(Self.modelResult(
-                        category: decision.category, confidence: decision.confidence, reason: decision.reason,
-                        interest: decision.interest, tags: nil
-                    ))
                 }
+                let decision = try await session.respond(to: prompt, generating: GeneratedTriageDecision.self).content
+                return .success(Self.modelResult(
+                    category: decision.category, confidence: decision.confidence, reason: decision.reason,
+                    interest: decision.interest, tags: nil
+                ))
             } catch {
                 return .failure(error)
             }

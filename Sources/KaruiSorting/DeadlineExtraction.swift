@@ -1,7 +1,7 @@
 import Foundation
 
-/// Something a notification asks the person to do by a certain day, as the on-device
-/// model read it.
+/// Something a notification asks the person to do by a certain day, as Private Cloud
+/// Compute read it.
 public struct ExtractedDeadline: Equatable, Sendable {
     public let task: String
     /// The start of the day it is due.
@@ -16,8 +16,8 @@ public struct ExtractedDeadline: Equatable, Sendable {
     }
 }
 
-/// Turns the model's two extra answers into a deadline, or nothing. The model is
-/// small, so its answers are checked rather than trusted: a task with no usable day,
+/// Turns the model's two extra answers into a deadline, or nothing. Its answers are
+/// checked rather than trusted: a task with no usable day,
 /// or a day that has already passed, is dropped.
 public enum DeadlineExtraction {
     public static let maximumTaskLength = 80
@@ -39,8 +39,9 @@ public enum DeadlineExtraction {
         None of these is a task: a sale, offer, or promotion that ends on a day; an event, appointment, flight, or delivery the user attends or waits for, which the calendar or the app already reminds them of; a confirmation or receipt saying something is done, scheduled, or paid; an automatic payment or renewal that needs nothing from the user; a message to a group or channel that doesn't ask the user by name; someone describing their own plans or what they are waiting for.
         """
 
-    /// Added to the model's instructions only while deadline reminders are on, so
-    /// everyone else's notifications are sorted exactly as before.
+    /// Added to Private Cloud Compute's sorting instructions only while deadline
+    /// reminders are on, so everyone else's notifications are sorted exactly as before.
+    /// The on-device model isn't asked: a reminder is only made from the cloud's answer.
     public static let instructions = """
         Also look for a deadline: something the notification asks the user to do by a certain day.
         task: what the user must do, at most 8 words, such as "Pay invoice #2041". Leave it empty when nothing is asked of the user by a certain day.
