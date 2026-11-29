@@ -85,6 +85,42 @@ public enum SourceAppRouter {
 
     public static let supportedAppNames = entries.map(\.appName)
 
+    /// Aliases that are also ordinary words: "a message from Sam" doesn't name
+    /// Messages, nor "a voice memo" Google Voice, nor "a call from Claude" the app.
+    private static let ordinaryWords: Set<String> = [
+        "messages", "message", "メッセージ", "메시지", "nachrichten",
+        "mail", "メール", "메일",
+        "calendar", "カレンダー", "캘린더", "kalender",
+        "reminders", "リマインダー", "미리 알림", "erinnerungen",
+        "wallet", "ウォレット", "지갑",
+        "line", "signal", "teams", "voice", "threads", "meta", "x", "linear", "notion", "spark", "claude", "luma",
+    ]
+
+    /// The app a phrase names, as "a reddit reply about my post" names Reddit. Nil
+    /// when it names none, or only by a word that is also an ordinary one.
+    public static func appNamed(in text: String) -> String? {
+        entries.first { names($0, in: text) }?.appName
+    }
+
+    /// Whether the text names this app.
+    public static func names(appName: String, in text: String) -> Bool {
+        entries.first { $0.appName == appName }.map { names($0, in: text) } ?? false
+    }
+
+    private static func names(_ entry: Entry, in text: String) -> Bool {
+        let words = " " + normalize(text) + " "
+        let isNamed = (entry.aliases + entry.exactAliases).contains { alias in
+            guard !ordinaryWords.contains(alias) else { return false }
+            // Japanese and Korean run words together.
+            return alias.unicodeScalars.allSatisfy(\.isASCII) ? words.contains(" \(alias) ") : words.contains(alias)
+        }
+        if isNamed { return true }
+        // "LINE", written as the app writes it, isn't the ordinary word. Japanese
+        // runs it into the words around it: "YukiからのLINE".
+        guard entry.appName.count > 1, entry.appName == entry.appName.uppercased() else { return false }
+        return text.range(of: "(?<![A-Za-z0-9])" + NSRegularExpression.escapedPattern(for: entry.appName) + "(?![A-Za-z0-9])", options: .regularExpression) != nil
+    }
+
     public static var supportedRoutes: [SourceAppRoute] {
         supportedAppNames.compactMap(route(for:))
     }

@@ -324,102 +324,23 @@ private struct GeneratedTriageDecisionWithDeadlineTagged {
     let tags: [String]
 }
 
-/// The four decisions again, each saying which expected item the notification is
-/// (`ExpectedItems`). Asked for only while the person is expecting something, so the
-/// schema, and the background model budget, are otherwise as they were. `expected`
-/// comes right after the reason, so the category follows from it.
+/// Whether a notification is one expected item (`ExpectedItems.matchInput`), asked
+/// on its own before sorting. What it is and what it lacks come first, so the answer
+/// follows from them: without `missing`, the Mac's model took a subreddit's post
+/// ("NativePortsOniOS: Beware of GTA VI iOS Ports") for a reply about the person's
+/// own post in three answers of four. With it, 3 answers of 180 were wrong on two
+/// items (2026-11-29: 30 notifications, three answers each).
 @available(iOS 26.0, macOS 26.0, *)
 @Generable
-private struct GeneratedExpectingDecision {
-    @Guide(description: "What the notification is and what, if anything, it asks of the user and by when. Plain language, at most 20 words")
-    let reason: String
+private struct GeneratedExpectedMatch {
+    @Guide(description: "What the notification is: who or what sent it and what it says, at most 15 words")
+    let what: String
 
-    @Guide(description: "The number of the expected item this notification clearly is, or 0 when it is none of them", .range(0...5))
-    let expected: Int
+    @Guide(description: "What part of the description the notification does not show, in a few words, or the word nothing")
+    let missing: String
 
-    @Guide(description: "The notification handling decision that follows from the reason")
-    let category: GeneratedTriageCategory
-
-    @Guide(description: "Confidence from 0.0 through 1.0", .range(0.0...1.0))
-    let confidence: Double
-
-    @Guide(description: "How much the user would want to read this later, from 1 through 5", .range(1...5))
-    let interest: Int
-}
-
-@available(iOS 26.0, macOS 26.0, *)
-@Generable
-private struct GeneratedExpectingDecisionTagged {
-    @Guide(description: "What the notification is and what, if anything, it asks of the user and by when. Plain language, at most 20 words")
-    let reason: String
-
-    @Guide(description: "The number of the expected item this notification clearly is, or 0 when it is none of them", .range(0...5))
-    let expected: Int
-
-    @Guide(description: "The notification handling decision that follows from the reason")
-    let category: GeneratedTriageCategory
-
-    @Guide(description: "Confidence from 0.0 through 1.0", .range(0.0...1.0))
-    let confidence: Double
-
-    @Guide(description: "How much the user would want to read this later, from 1 through 5", .range(1...5))
-    let interest: Int
-
-    @Guide(description: "Three to five search tags of one to three words, specific to what the notification is about, each in every language the instructions list")
-    let tags: [String]
-}
-
-@available(iOS 26.0, macOS 26.0, *)
-@Generable
-private struct GeneratedExpectingDecisionWithDeadline {
-    @Guide(description: "What the notification is and what, if anything, it asks of the user and by when. Plain language, at most 20 words")
-    let reason: String
-
-    @Guide(description: "The number of the expected item this notification clearly is, or 0 when it is none of them", .range(0...5))
-    let expected: Int
-
-    @Guide(description: "The notification handling decision that follows from the reason")
-    let category: GeneratedTriageCategory
-
-    @Guide(description: "Confidence from 0.0 through 1.0", .range(0.0...1.0))
-    let confidence: Double
-
-    @Guide(description: "How much the user would want to read this later, from 1 through 5", .range(1...5))
-    let interest: Int
-
-    @Guide(description: "What the user must do by a certain day, at most 8 words. Empty when nothing is asked of the user by a certain day")
-    let task: String
-
-    @Guide(description: "The day the task is due, as YYYY-MM-DD. Empty when there is no task")
-    let dueDate: String
-}
-
-@available(iOS 26.0, macOS 26.0, *)
-@Generable
-private struct GeneratedExpectingDecisionWithDeadlineTagged {
-    @Guide(description: "What the notification is and what, if anything, it asks of the user and by when. Plain language, at most 20 words")
-    let reason: String
-
-    @Guide(description: "The number of the expected item this notification clearly is, or 0 when it is none of them", .range(0...5))
-    let expected: Int
-
-    @Guide(description: "The notification handling decision that follows from the reason")
-    let category: GeneratedTriageCategory
-
-    @Guide(description: "Confidence from 0.0 through 1.0", .range(0.0...1.0))
-    let confidence: Double
-
-    @Guide(description: "How much the user would want to read this later, from 1 through 5", .range(1...5))
-    let interest: Int
-
-    @Guide(description: "What the user must do by a certain day, at most 8 words. Empty when nothing is asked of the user by a certain day")
-    let task: String
-
-    @Guide(description: "The day the task is due, as YYYY-MM-DD. Empty when there is no task")
-    let dueDate: String
-
-    @Guide(description: "Three to five search tags of one to three words, specific to what the notification is about, each in every language the instructions list")
-    let tags: [String]
+    @Guide(description: "True only when the notification is the thing the person is waiting for and nothing is missing")
+    let isIt: Bool
 }
 
 /// A deadline on its own, for a notification the rules sorted without the model.
@@ -431,6 +352,10 @@ public struct FoundationModelClassifier: NotificationClassifying {
     /// A session on another model, given the instructions, as karui-eval runs a model
     /// of its own the way Karui would. Nil, as in the apps, is Apple's on-device model.
     private let makeSession: (@Sendable (String) -> LanguageModelSession)?
+    /// Whether this model is asked if the notification is something the person is
+    /// expecting. Off when Private Cloud Compute is about to be asked the same of
+    /// every answer: its word counts, and the request is saved.
+    public var checksExpectedItems = true
 
     public init(environment: SortingEnvironment, makeSession: (@Sendable (String) -> LanguageModelSession)? = nil) {
         self.environment = environment
@@ -494,8 +419,6 @@ public struct FoundationModelClassifier: NotificationClassifying {
             in: policy.importantApps(activeAt: now)
         ) != nil
         let offHoursWorkApps = policy.offHoursWorkApps(at: now)
-        // Only while the person is expecting something; otherwise the prompt is as it was.
-        let expectedSection = ExpectedItems.promptSection(for: policy, now: now).map { "\n" + $0 } ?? ""
         let triagePrompt = """
         User policy:
         \(vipIdentityContext)
@@ -511,7 +434,7 @@ public struct FoundationModelClassifier: NotificationClassifying {
             : "Calendar and travel: no special priority; judge these like any other notification.")
         \(policy.silencePromotions
             ? "Promotions: marketing, sales, and discount offers are Spam."
-            : "Promotions: the user wants to see marketing, sales, and discount offers, so they are Neutral unless they match a silence term.")\(expectedSection)
+            : "Promotions: the user wants to see marketing, sales, and discount offers, so they are Neutral unless they match a silence term.")
 
         Upcoming calendar events this notification may refer to (private on-device context):
         \(calendarContext)
@@ -549,17 +472,26 @@ public struct FoundationModelClassifier: NotificationClassifying {
 
         let (appState, deviceState) = await environment.conditions()
         let start = ContinuousClock.now
-        let expectsItems = !policy.activeExpectedItems(at: now).isEmpty
+        // Asked first, and only about what the notification could be: an item that
+        // names an app is rarely a candidate, so most notifications cost nothing more.
+        let expectedCandidates = checksExpectedItems ? ExpectedItems.candidates(for: notification, policy: policy, now: now) : []
+        let makeSession = makeSession
         let outcome = await ModelDeadline.value(within: ModelDeadline.classification) {
             do {
-                if expectsItems {
-                    let (result, expected) = try await Self.expectingDecision(
-                        from: session, prompt: prompt, extractsDeadline: extractsDeadline,
-                        tagsWhenSorting: tagsWhenSorting, receivedAt: receivedAt
-                    )
-                    return Result<TriageResult, any Error>.success(
-                        ExpectedItems.applying(expected: expected, to: result, policy: policy, now: now, locale: locale)
-                    )
+                for item in expectedCandidates {
+                    let (matchInstructions, matchPrompt) = ExpectedItems.matchInput(for: item, notification: notification)
+                    let matchSession = makeSession?(matchInstructions) ?? LanguageModelSession(model: model, instructions: matchInstructions)
+                    let match = try await matchSession.respond(to: matchPrompt, generating: GeneratedExpectedMatch.self).content
+                    // It's Important whatever else it is, so sorting isn't asked as well.
+                    if match.isIt {
+                        return Result<TriageResult, any Error>.success(ExpectedItems.marking(
+                            TriageResult(
+                                category: .notifyNow, confidence: Self.expectedMatchConfidence, reason: match.what,
+                                engine: .onDeviceModel, interest: 5
+                            ),
+                            as: item, locale: locale
+                        ))
+                    }
                 }
                 switch (extractsDeadline, tagsWhenSorting) {
                 case (true, true):
@@ -642,44 +574,16 @@ public struct FoundationModelClassifier: NotificationClassifying {
         return limit.resetDate
     }
 
-    /// The decision and the number of the expected item the model says it is, 0 for none.
-    private static func expectingDecision(
-        from session: LanguageModelSession,
-        prompt: String,
-        extractsDeadline: Bool,
-        tagsWhenSorting: Bool,
-        receivedAt: Date
-    ) async throws -> (TriageResult, Int) {
-        switch (extractsDeadline, tagsWhenSorting) {
-        case (true, true):
-            let decision = try await session.respond(to: prompt, generating: GeneratedExpectingDecisionWithDeadlineTagged.self).content
-            var result = modelResult(
-                category: decision.category, confidence: decision.confidence, reason: decision.reason,
-                interest: decision.interest, tags: decision.tags
-            )
-            result.deadline = DeadlineExtraction.deadline(task: decision.task, dueDate: decision.dueDate, receivedAt: receivedAt)
-            return (result, decision.expected)
-        case (true, false):
-            let decision = try await session.respond(to: prompt, generating: GeneratedExpectingDecisionWithDeadline.self).content
-            var result = modelResult(
-                category: decision.category, confidence: decision.confidence, reason: decision.reason,
-                interest: decision.interest, tags: nil
-            )
-            result.deadline = DeadlineExtraction.deadline(task: decision.task, dueDate: decision.dueDate, receivedAt: receivedAt)
-            return (result, decision.expected)
-        case (false, true):
-            let decision = try await session.respond(to: prompt, generating: GeneratedExpectingDecisionTagged.self).content
-            return (modelResult(
-                category: decision.category, confidence: decision.confidence, reason: decision.reason,
-                interest: decision.interest, tags: decision.tags
-            ), decision.expected)
-        case (false, false):
-            let decision = try await session.respond(to: prompt, generating: GeneratedExpectingDecision.self).content
-            return (modelResult(
-                category: decision.category, confidence: decision.confidence, reason: decision.reason,
-                interest: decision.interest, tags: nil
-            ), decision.expected)
-        }
+    /// A yes to one plain question; the model isn't asked how sure it is.
+    static let expectedMatchConfidence = 0.9
+
+    /// Whether the on-device model says the notification is the item: the question
+    /// `classify` asks, on its own, as karui-eval scores it. Nil when it didn't answer.
+    public func isExpected(_ item: ExpectedItem, _ notification: NotificationInput) async -> (isIt: Bool, what: String)? {
+        let (instructions, prompt) = ExpectedItems.matchInput(for: item, notification: notification)
+        let session = makeSession?(instructions) ?? LanguageModelSession(model: SystemLanguageModel(useCase: .general), instructions: instructions)
+        guard let match = try? await session.respond(to: prompt, generating: GeneratedExpectedMatch.self).content else { return nil }
+        return (match.isIt, match.what)
     }
 
     private static func modelResult(

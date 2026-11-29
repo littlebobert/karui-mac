@@ -1,9 +1,10 @@
 import XCTest
 @testable import KaruiSorting
 
-/// What the person told Karui they're waiting for: in both prompts while it's active,
-/// Important when a model says a notification is it, and left alone by the rules
-/// that lower an Important.
+/// What the person told Karui they're waiting for: in the cloud's prompt while it's
+/// active and asked of the on-device model on its own, Important when a model says a
+/// notification is it, never a notification that has nothing to do with the app it
+/// names, and left alone by the rules that lower an Important.
 final class ExpectedItemsTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
     private let english = Locale(identifier: "en_US")
@@ -26,7 +27,7 @@ final class ExpectedItemsTests: XCTestCase {
         XCTAssertTrue(prompt.contains("Answer with exactly five lines"))
     }
 
-    func testBothPromptsListWhatIsExpectedByNumber() throws {
+    func testTheCloudsPromptListsWhatIsExpectedByNumberAndTheOnDeviceSortingPromptDoesNot() throws {
         let policy = policy(expecting: ["A delivery from IKEA", "A call\nfrom the clinic"])
         let section = try XCTUnwrap(ExpectedItems.promptSection(for: policy, now: now))
         XCTAssertTrue(section.contains("1. A delivery from IKEA"))
@@ -44,7 +45,76 @@ final class ExpectedItemsTests: XCTestCase {
             applyingCorrections: { result, _, _ in result }, conditions: { ("test", "test") }
         )
         let onDevice = FoundationModelClassifier(environment: environment).modelInput(for: delivery, policy: policy, now: now, locale: english)
-        XCTAssertTrue(onDevice.prompt.contains(section))
+        // Asked on its own (`matchInput`), so sorting's prompt is as it always was.
+        XCTAssertFalse(onDevice.prompt.contains("Expect"))
+        XCTAssertFalse(onDevice.instructions.contains("Expect"))
+    }
+
+    func testTheMatchQuestionIsOnlyTheItemAndTheNotification() throws {
+        let policy = policy(expecting: ["A reddit reply\nabout my shortcuts post"])
+        let item = try XCTUnwrap(policy.expectedItems.first)
+        let reply = NotificationInput(
+            source: "Spark", title: "Reddit", body: String(repeating: "long ", count: 300),
+            sender: "Reddit", subtitle: "u/sam replied to your post in r/shortcuts"
+        )
+        let input = ExpectedItems.matchInput(for: item, notification: reply)
+        XCTAssertTrue(input.prompt.hasPrefix("The person is waiting for: A reddit reply about my shortcuts post\n"))
+        XCTAssertTrue(input.prompt.contains("App: Spark\nFrom: Reddit\nTitle: Reddit\nSubject: u/sam replied to your post in r/shortcuts\nText: long"))
+        XCTAssertLessThan(input.prompt.count, 800)
+        // None of the policy: no terms, names or promotions rule.
+        XCTAssertFalse(input.prompt.contains("Urgent terms"))
+        XCTAssertFalse(input.instructions.contains("Spam"))
+    }
+
+    func testAnItemNamesAnAppOnlyByAWordThatIsNothingElse() {
+        XCTAssertEqual(SourceAppRouter.appNamed(in: "a reddit reply about my shortcuts post"), "Reddit")
+        XCTAssertEqual(SourceAppRouter.appNamed(in: "Reddit's answer"), "Reddit")
+        XCTAssertEqual(SourceAppRouter.appNamed(in: "a DM on twitter"), "X")
+        XCTAssertEqual(SourceAppRouter.appNamed(in: "Sam's reply on facebook messenger"), "Messenger")
+        XCTAssertEqual(SourceAppRouter.appNamed(in: "メルカリの発送通知"), "Mercari")
+        XCTAssertEqual(SourceAppRouter.appNamed(in: "YukiからのLINE"), "LINE")
+        for text in [
+            "a message from Sam", "a voice memo", "a line from the bank", "the signal to start", "a call from Claude",
+            "mail from the landlord", "a calendar invite", "my wallet pass", "a reply in the threads", "series x delivery",
+            "a delivery", "a call from the clinic", "redditors replying",
+        ] {
+            XCTAssertNil(SourceAppRouter.appNamed(in: text), text)
+        }
+    }
+
+    func testAnItemThatNamesAnAppIsOnlyANotificationFromItOrMentioningIt() throws {
+        var policy = policy(expecting: ["a reddit reply about my shortcuts post", "A delivery"])
+        let reddit = try XCTUnwrap(policy.expectedItems.first)
+        XCTAssertEqual(reddit.app, "Reddit")
+        XCTAssertNil(policy.expectedItems[1].app)
+
+        let fromReddit = NotificationInput(source: "Reddit", title: "u/sam replied", body: "Nice shortcut!")
+        let emailFromReddit = NotificationInput(source: "Spark", title: "Reddit", body: "u/sam replied to your post", sender: "Reddit")
+        let receipt = NotificationInput(source: "Spark", title: "Uber Receipts", body: "Your Saturday evening trip with Uber", sender: "Uber Receipts")
+        XCTAssertEqual(ExpectedItems.candidates(for: fromReddit, policy: policy, now: now).map(\.number), [1, 2])
+        XCTAssertEqual(ExpectedItems.candidates(for: emailFromReddit, policy: policy, now: now).map(\.number), [1, 2])
+        // What it could be is all that's asked about: here, only the delivery.
+        XCTAssertEqual(ExpectedItems.candidates(for: receipt, policy: policy, now: now).map(\.number), [2])
+        // The cloud's answer is held to the same.
+        XCTAssertEqual(ExpectedItems.applying(expected: 1, to: neutral, for: receipt, policy: policy, now: now), neutral)
+        XCTAssertEqual(ExpectedItems.applying(expected: 1, to: neutral, for: fromReddit, policy: policy, now: now).expectedItemID, reddit.id)
+
+        // The person lifted the limit.
+        policy.setExpectedItem(id: reddit.id, anyApp: true)
+        XCTAssertNil(policy.expectedItems[0].app)
+        XCTAssertEqual(ExpectedItems.candidates(for: receipt, policy: policy, now: now).map(\.number), [1, 2])
+        policy.setExpectedItem(id: reddit.id, anyApp: false)
+        XCTAssertEqual(policy.expectedItems[0].app, "Reddit")
+    }
+
+    func testAnItemSavedBeforeTheAppLimitStillLoadsWithIt() throws {
+        let json = #"{"id":"98844F35-7E89-485B-8FD6-DDE1348D5D8B","number":1,"text":"a reddit reply","createdAt":0,"expiresAt":10,"endsOnArrival":true,"ringsAlarm":true}"#
+        let item = try JSONDecoder().decode(ExpectedItem.self, from: Data(json.utf8))
+        XCTAssertFalse(item.anyApp)
+        XCTAssertEqual(item.app, "Reddit")
+        var lifted = item
+        lifted.anyApp = true
+        XCTAssertTrue(try JSONDecoder().decode(ExpectedItem.self, from: JSONEncoder().encode(lifted)).anyApp)
     }
 
     func testAnItemRunsOutAndItsNumberIsReused() {
@@ -72,7 +142,7 @@ final class ExpectedItemsTests: XCTestCase {
     func testAModelsMatchIsImportantAndNamesTheItem() throws {
         let policy = policy(expecting: ["A delivery"])
         let item = try XCTUnwrap(policy.expectedItems.first)
-        let result = ExpectedItems.applying(expected: 1, to: neutral, policy: policy, now: now, locale: english)
+        let result = ExpectedItems.applying(expected: 1, to: neutral, for: delivery, policy: policy, now: now, locale: english)
         XCTAssertEqual(result.category, .notifyNow)
         XCTAssertEqual(result.expectedItemID, item.id)
         XCTAssertEqual(result.expectedItemText, "A delivery")
@@ -84,17 +154,17 @@ final class ExpectedItemsTests: XCTestCase {
     func testNoMatchOrAnUnknownNumberChangesNothing() {
         let policy = policy(expecting: ["A delivery"])
         for number in [nil, 0, 2, -1] as [Int?] {
-            XCTAssertEqual(ExpectedItems.applying(expected: number, to: neutral, policy: policy, now: now), neutral)
+            XCTAssertEqual(ExpectedItems.applying(expected: number, to: neutral, for: delivery, policy: policy, now: now), neutral)
         }
         // Run out by the time the answer came.
         let nextMonth = now.addingTimeInterval(30 * 24 * 60 * 60)
-        XCTAssertEqual(ExpectedItems.applying(expected: 1, to: neutral, policy: policy, now: nextMonth), neutral)
+        XCTAssertEqual(ExpectedItems.applying(expected: 1, to: neutral, for: delivery, policy: policy, now: nextMonth), neutral)
     }
 
     func testAQuietAppStillAlertsForWhatIsExpectedButASilencedSenderDoesNot() {
         var policy = policy(expecting: ["A delivery"])
         policy.quietApps = ["Amazon"]
-        let expected = ExpectedItems.applying(expected: 1, to: neutral, policy: policy, now: now)
+        let expected = ExpectedItems.applying(expected: 1, to: neutral, for: delivery, policy: policy, now: now)
         XCTAssertEqual(QuietApps.applying(to: expected, for: delivery, policy: policy).category, .notifyNow)
         // The same Important without a match is quieted as ever.
         let important = TriageResult(category: .notifyNow, confidence: 0.8, reason: "A delivery update", engine: .onDeviceModel)
@@ -118,10 +188,10 @@ final class ExpectedItemsTests: XCTestCase {
         var policy = policy(expecting: ["A delivery"])
         // Asked for when it's added, or switched on afterwards.
         let call = try XCTUnwrap(policy.addExpectedItem("A call from the clinic", lasting: .week, ringsAlarm: true, now: now))
-        XCTAssertFalse(ExpectedItems.applying(expected: 1, to: neutral, policy: policy, now: now).expectedItemRingsAlarm)
-        XCTAssertTrue(ExpectedItems.applying(expected: 2, to: neutral, policy: policy, now: now).expectedItemRingsAlarm)
+        XCTAssertFalse(ExpectedItems.applying(expected: 1, to: neutral, for: delivery, policy: policy, now: now).expectedItemRingsAlarm)
+        XCTAssertTrue(ExpectedItems.applying(expected: 2, to: neutral, for: delivery, policy: policy, now: now).expectedItemRingsAlarm)
         policy.setExpectedItem(id: policy.expectedItems[0].id, ringsAlarm: true)
-        XCTAssertTrue(ExpectedItems.applying(expected: 1, to: neutral, policy: policy, now: now).expectedItemRingsAlarm)
+        XCTAssertTrue(ExpectedItems.applying(expected: 1, to: neutral, for: delivery, policy: policy, now: now).expectedItemRingsAlarm)
         // The week-long one would ring at every match: it ends with the first.
         XCTAssertTrue(policy.endExpectedItemOnArrival(id: call.id))
         XCTAssertEqual(policy.expectedItems.map(\.text), ["A delivery"])
