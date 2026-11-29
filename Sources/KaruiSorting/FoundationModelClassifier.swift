@@ -304,6 +304,11 @@ public struct FoundationModelClassifier: NotificationClassifying {
     /// expecting. Off when Private Cloud Compute is about to be asked the same of
     /// every answer: its word counts, and the request is saved.
     public var checksExpectedItems = true
+    /// Sorts with the two short questions (`TwoQuestionSort`) in place of the long
+    /// prompt: the iPhone's developer switch, to see how the shorter requests fare
+    /// against the background model budget. Its answer has no reason of the model's
+    /// own, and no interest or tags.
+    public var usesTwoQuestionSort = false
 
     public init(environment: SortingEnvironment, makeSession: (@Sendable (String) -> LanguageModelSession)? = nil) {
         self.environment = environment
@@ -404,7 +409,12 @@ public struct FoundationModelClassifier: NotificationClassifying {
                 detail: KaruiLocalization.formatted("On-device model unavailable: %@.", String(describing: model.availability))
             )
         }
-        let (instructions, prompt) = modelInput(for: notification, policy: policy, now: now, locale: locale)
+        let usesTwoQuestionSort = usesTwoQuestionSort
+        // The long prompt reads the calendar, so it isn't built when it won't be asked.
+        // The first question's prompt stands in for the log's length.
+        let (instructions, prompt) = usesTwoQuestionSort
+            ? (TwoQuestionSort.sortInstructions, TwoQuestionSort.prompt(for: notification, policy: policy, now: now))
+            : modelInput(for: notification, policy: policy, now: now, locale: locale)
         let session = makeSession?(instructions) ?? LanguageModelSession(model: model, instructions: instructions)
         let tagsWhenSorting = policy.tagsWhenSorting
 
@@ -430,6 +440,12 @@ public struct FoundationModelClassifier: NotificationClassifying {
                             as: item, locale: locale
                         ))
                     }
+                }
+                if usesTwoQuestionSort {
+                    let decision = try await TwoQuestionSort.decide(notification, policy: policy, now: now) { instructions in
+                        makeSession?(instructions) ?? LanguageModelSession(model: model, instructions: instructions)
+                    }
+                    return .success(Self.twoQuestionResult(decision))
                 }
                 // No deadline is asked for here: a reminder is only ever made from
                 // Private Cloud Compute's answer, which is asked when the text names a day.
@@ -498,6 +514,23 @@ public struct FoundationModelClassifier: NotificationClassifying {
 
     /// A yes to one plain question; the model isn't asked how sure it is.
     static let expectedMatchConfidence = 0.9
+
+    /// The two-question sort isn't asked how sure it is either. Not the rules' own
+    /// `defaultNeutralConfidence`, which marks a notification the model never saw.
+    static let twoQuestionConfidence = 0.8
+
+    /// The two-question sort's answer as a result. The kind stands in for a reason,
+    /// and the detail keeps both answers, so History and a golden set show which sort
+    /// decided and what the first question said before the second.
+    static func twoQuestionResult(_ decision: TwoQuestionSort.Decision) -> TriageResult {
+        TriageResult(
+            category: decision.category,
+            confidence: twoQuestionConfidence,
+            reason: TwoQuestionSort.reason(for: decision),
+            engine: .onDeviceModel,
+            engineDetail: TwoQuestionSort.detail(for: decision)
+        )
+    }
 
     /// Whether the on-device model says the notification is the item: the question
     /// `classify` asks, on its own, as karui-eval scores it. Nil when it didn't answer.

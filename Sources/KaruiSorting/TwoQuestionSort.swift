@@ -10,8 +10,9 @@ import FoundationModels
 /// On Justin's graded notifications (karui-eval, the Mac's model, 2026-11-29) it
 /// matched the shipping sort within noise, caught more Importants (75% against 65%),
 /// raised more false alarms (26% against 20%), and answered in 0.7 s against 4.1 s.
-/// It gives no reason, interest, tags or deadline. Not what Karui sorts with: the
-/// developer eval screen and karui-eval run it.
+/// It gives no reason, interest, tags or deadline. Karui sorts with it only behind
+/// the iPhone's developer switch (`FoundationModelClassifier.usesTwoQuestionSort`);
+/// the developer eval screen and karui-eval run it too.
 @available(iOS 26.0, macOS 26.0, *)
 public enum TwoQuestionSort {
     public enum Kind: String, CaseIterable, Sendable {
@@ -40,6 +41,41 @@ public enum TwoQuestionSort {
         /// The second question's answer, asked only of a first-answer Important.
         public let kind: Kind?
     }
+
+    /// What History shows as the reason: the model writes none, so the kind says it,
+    /// or the first answer when there was no second question.
+    public static func reason(for decision: Decision) -> String {
+        switch decision.kind {
+        case .personNeedsReply: KaruiLocalization.string("A person wrote to you, and it needs your reply or action.")
+        case .personNothingNeeded: KaruiLocalization.string("A person wrote to you, but nothing is needed.")
+        case .toSomeoneElse: KaruiLocalization.string("Written to someone else, or to a group.")
+        case .accountSecurity: KaruiLocalization.string("A security alert about your account.")
+        case .ownPlans: KaruiLocalization.string("A reminder of, or a change to, your own plans.")
+        case .automated: KaruiLocalization.string("An automated message from a service.")
+        case .promotion: KaruiLocalization.string("A promotion.")
+        case nil:
+            switch decision.firstCategory {
+            case .notifyNow: KaruiLocalization.string("It looked like something that needs you.")
+            case .summary: KaruiLocalization.string("Nothing in it looked like it needs you now.")
+            case .silence: KaruiLocalization.string("It looked like a promotion or spam.")
+            }
+        }
+    }
+
+    /// Which sort decided, and both answers: "Two-question sort: first answer
+    /// Important, kind automated." A first-answer Important that the kind talked down
+    /// is the nearest thing this sort has to a doubt.
+    public static func detail(for decision: Decision) -> String {
+        let first = switch decision.firstCategory {
+        case .notifyNow: "Important"
+        case .summary: "Neutral"
+        case .silence: "Spam"
+        }
+        return "\(detailPrefix): first answer \(first)\(decision.kind.map { ", kind \($0.rawValue)" } ?? "")."
+    }
+
+    /// How a result's detail begins when this sort decided it.
+    public static let detailPrefix = "Two-question sort"
 
     /// The first question's instructions.
     public static let sortInstructions = """
