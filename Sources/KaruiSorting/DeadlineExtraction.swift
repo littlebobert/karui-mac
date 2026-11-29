@@ -69,12 +69,23 @@ public enum DeadlineExtraction {
     /// Compute request, which Apple limits, for the many messages that don't. "By",
     /// "before", and "until" are common in other senses ("before I leave", "made by"),
     /// so they count only with a day named soon after; "due" and "deadline" count on
-    /// their own, as do the Japanese and Korean words.
+    /// their own, as do the Japanese, Korean, and German words.
+    ///
+    /// This is the only thing that sends an Important notification to the cloud for
+    /// its deadline, so it also knows what Apple's date detector doesn't: the end of a
+    /// period ("月末", "end of the month"), a countdown ("3 days left", "あと3日"),
+    /// "本日", and German, which the detector reads only on a German iPhone if at all.
+    /// A bare period ("this week", "来週") isn't a day and doesn't count.
     public static func mentionsADay(_ text: String) -> Bool {
         let lowered = text.lowercased()
-        let strongCues = ["due", "deadline", "まで", "締め切り", "締切", "期限", "까지", "마감", "기한"]
+        let strongCues = [
+            "due", "deadline", "まで", "締め切り", "締切", "期限", "까지", "마감", "기한",
+            "frist", "fällig", "spätestens",
+        ]
         if strongCues.contains(where: lowered.contains) { return true }
-        for cue in ["by ", "before ", "until "] {
+        if periodEnds.contains(where: lowered.contains) { return true }
+        if countdowns.contains(where: { lowered.contains($0) }) { return true }
+        for cue in ["by ", "before ", "until ", "bis "] {
             var search = lowered.startIndex
             while let range = lowered.range(of: cue, range: search..<lowered.endIndex) {
                 let following = lowered[range.upperBound...].prefix(dayWordWindow)
@@ -88,7 +99,26 @@ public enum DeadlineExtraction {
         return detector.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }
 
-    /// How far after "by", "before", or "until" a day may be named: "by the end of next week".
+    /// The end of a period, or the day itself, in words the date detector passes over.
+    private static let periodEnds = [
+        "last day", "final day", "end of the day", "end of the week", "end of the month", "end of month", "end of the year",
+        "本日", "今週中", "来週中", "今月中", "来月中", "月末", "年内",
+        "월말", "이번 주 내", "이번 주 안",
+        "ende der woche", "ende des monats", "monatsende", "jahresende",
+    ]
+
+    /// Time left, which names a day as surely as a date does: "only 3 days left",
+    /// "within 48 hours", "あと3日", "3日以内", "3일 남았습니다", "noch 3 Tage".
+    nonisolated(unsafe) private static let countdowns: [Regex<Substring>] = [
+        /\b(?:\d+|one|two|three|a few|a) (?:more )?(?:days?|hours?|weeks?) (?:left|remaining|to go)\b/,
+        /\bwithin (?:the next )?(?:\d+|an?|one|two|three) (?:business )?(?:hours?|days?|weeks?)\b/,
+        /(?:あと|残り)\s*\d+\s*(?:日|時間|週間)/,
+        /\d+\s*(?:日|時間|週間)以内/,
+        /\d+\s*(?:일|시간|주)\s*(?:남|이내)/,
+        /\b(?:noch|in|innerhalb von) \d+ (?:tag|tage|tagen|stunden|wochen)\b/,
+    ]
+
+    /// How far after "by", "before", "until", or "bis" a day may be named: "by the end of next week".
     private static let dayWordWindow = 28
     private static let dayWords = [
         "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
@@ -96,6 +126,8 @@ public enum DeadlineExtraction {
         "january", "february", "march", "april", "may ", "june", "july", "august", "september", "october", "november", "december",
         "jan ", "feb ", "mar ", "apr ", "jun ", "jul ", "aug ", "sep ", "oct ", "nov ", "dec ",
         "today", "tomorrow", "tonight", "weekend", "end of", "next week", "next month", "noon", "midnight", "eod", "eow",
+        "montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag", "heute", "morgen",
+        "januar", "februar", "märz", "mai ", "juni ", "juli ", "oktober", "dezember", "ende ", "nächste", "kommende", "wochenende",
     ]
 
     /// The model has no calendar, so "by Friday" needs the days spelled out.
