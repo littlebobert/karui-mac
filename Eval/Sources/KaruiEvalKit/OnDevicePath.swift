@@ -43,6 +43,10 @@ public struct OnDevicePath {
     let classifier: FoundationModelClassifier
     let policy: TriagePolicy
     let locale: Locale
+    /// A session on the model the path runs, for the category-only styles.
+    let makeSession: @Sendable (String) -> LanguageModelSession
+    /// Which category-only style a prepared prompt belongs to; the shipping sort's has none.
+    private let styles = ResultBox<[String: CategoryOnlySort.Style]>([:])
 
     public init(model: Model, policy: TriagePolicy, locale: Locale) {
         let environment = SortingEnvironment(
@@ -54,25 +58,72 @@ public struct OnDevicePath {
         switch model {
         case .apple:
             classifier = FoundationModelClassifier(environment: environment)
+            makeSession = { LanguageModelSession(model: SystemLanguageModel(useCase: .general), instructions: $0) }
         case .ollama(let name):
             classifier = FoundationModelClassifier(environment: environment) { instructions in
                 LanguageModelSession(model: OllamaLanguageModel(name: name), instructions: instructions)
             }
+            makeSession = { LanguageModelSession(model: OllamaLanguageModel(name: name), instructions: $0) }
         }
         self.policy = policy
         self.locale = locale
     }
 
     /// Each graded item with the text the model is given, which is also its cache key.
-    public func prepare(_ items: [GoldenItem]) -> (results: [VariantResult], itemsByPrompt: [String: GoldenItem]) {
+    /// With `categoryOnly`, the same items again under each category-only style
+    /// (`CategoryOnlySort`), to compare with the shipping sort.
+    /// `only` names the styles to run, when not all of them.
+    public func prepare(_ items: [GoldenItem], categoryOnly: Bool = false, only: [String] = []) -> (results: [VariantResult], itemsByPrompt: [String: GoldenItem]) {
         var itemsByPrompt: [String: GoldenItem] = [:]
-        let results = items.enumerated().filter { $0.element.labelCategory != nil }.map { index, item in
+        let graded = items.enumerated().filter { $0.element.labelCategory != nil }
+        let shipping = graded.map { index, item in
             let input = classifier.modelInput(for: item.notification, policy: policy, now: item.triagedAt, locale: locale)
             let prompt = "[Karui on-device sort]\n\(input.instructions)\n\n\(input.prompt)"
             itemsByPrompt[prompt] = item
             return ItemResult(item: item, index: index, prompt: prompt)
         }
-        return ([VariantResult(template: Self.template, items: results)], itemsByPrompt)
+        var results = [VariantResult(template: Self.template, items: shipping)]
+        guard categoryOnly || !only.isEmpty else { return (results, itemsByPrompt) }
+        for style in CategoryOnlySort.Style.allCases where only.isEmpty || only.contains(style.rawValue) {
+            let styled = graded.map { index, item in
+                let input = CategoryOnlySort.input(
+                    style, for: item.notification, policy: policy, now: item.triagedAt, locale: locale, classifier: classifier
+                )
+                let prompt = "[Karui on-device sort, \(style.rawValue)]\n\(input.instructions)\n\n\(input.prompt)\(style.cacheSuffix)"
+                itemsByPrompt[prompt] = item
+                styles.value[prompt] = style
+                return ItemResult(item: item, index: index, prompt: prompt)
+            }
+            results.append(VariantResult(
+                template: PromptTemplate(name: style.rawValue, text: "", description: style.description), items: styled
+            ))
+        }
+        return (results, itemsByPrompt)
+    }
+
+    /// The answer to a prepared prompt: the shipping sort's, or a category-only style's.
+    public func ask(prompt: String, item: GoldenItem) -> (answer: String, seconds: Double)? {
+        guard let style = styles.value[prompt] else { return ask(item) }
+        let input = CategoryOnlySort.input(
+            style, for: item.notification, policy: policy, now: item.triagedAt, locale: locale, classifier: classifier
+        )
+        let box = ResultBox<(answer: String, seconds: Double)?>(nil)
+        let done = DispatchSemaphore(value: 0)
+        let makeSession = makeSession
+        let policy = policy
+        Task.detached {
+            box.value = style.appliesChecks
+                ? await CategoryOnlySort.askChecked(
+                    style, instructions: input.instructions, prompt: input.prompt, notification: item.notification, policy: policy,
+                    makeSession: makeSession
+                )
+                : await CategoryOnlySort.ask(
+                    instructions: input.instructions, prompt: input.prompt, asksReason: style.asksReason, makeSession: makeSession
+                )
+            done.signal()
+        }
+        done.wait()
+        return box.value
     }
 
     /// The classifier's decision as answer lines the report reads. A failure or a

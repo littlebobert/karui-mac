@@ -58,7 +58,7 @@ struct Arguments {
         guard let command = arguments.first else { throw EvalError(usage) }
         self.command = command
         var rest = arguments.dropFirst()
-        let flagNames: Set<String> = ["--expanded", "--dry-run", "--shipping-only", "--help"]
+        let flagNames: Set<String> = ["--expanded", "--dry-run", "--shipping-only", "--category-only", "--help"]
         while let argument = rest.popFirst() {
             if flagNames.contains(argument) {
                 flags.insert(argument)
@@ -226,11 +226,13 @@ func runOnDevicePath(_ arguments: Arguments) throws {
     let limited = Array(items.prefix(try arguments.int("--limit", default: items.count)))
     let runs = try arguments.int("--runs", default: 1)
     let path = OnDevicePath(model: model, policy: try policy(arguments), locale: locale(arguments))
-    var (results, itemsByPrompt) = path.prepare(limited)
+    var (results, itemsByPrompt) = path.prepare(
+        limited, categoryOnly: arguments.flags.contains("--category-only"), only: arguments.values["--style"] ?? []
+    )
     let runner = Runner(
         items: limited, policy: try policy(arguments), locale: locale(arguments), runs: runs, cache: try cache(arguments),
         namespace: model.cacheNamespace, delay: arguments.value("--delay").flatMap(Double.init) ?? 0,
-        ask: { prompt in itemsByPrompt[prompt].flatMap(path.ask) },
+        ask: { prompt in itemsByPrompt[prompt].flatMap { path.ask(prompt: prompt, item: $0) } },
         report: { progress in
             let done = progress.cached + progress.asked + progress.failed
             FileHandle.standardError.write(Data("\r\(done)/\(progress.total) answers: \(progress.cached) cached, \(progress.asked) asked, \(progress.failed) failed   ".utf8))
