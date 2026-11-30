@@ -24,6 +24,20 @@ struct MacVerdict: Codable, Equatable, Sendable {
     }
 }
 
+/// A hidden setting for what this Mac's on-device model is asked, to match the
+/// iPhone's developer choice while a short sort is being tried there:
+/// `defaults write com.justin.henry.karui.mac OnDeviceSort yesNo` (or `twoQuestion`),
+/// and `defaults delete com.justin.henry.karui.mac OnDeviceSort` for the long prompt
+/// again. The iPhone's choice isn't among the settings it sends, so each Mac is told.
+@available(macOS 26.0, *)
+enum MacOnDeviceSort {
+    static let key = "OnDeviceSort"
+
+    static func current(in defaults: UserDefaults = .standard) -> FoundationModelClassifier.Sort {
+        defaults.string(forKey: key).flatMap(FoundationModelClassifier.Sort.init(rawValue:)) ?? .long
+    }
+}
+
 /// Sorts each notification as it arrives, with the iPhone's settings and Apple's
 /// on-device model on this Mac, so the inbox has a category at once and the iPhone
 /// needn't sort what only the Mac received. Then, while Karui Cloud Sorting is on on
@@ -66,7 +80,10 @@ final class MacSorter {
         let previous = queue
         queue = Task { [weak self] in
             await previous?.value
-            var result = await FoundationModelClassifier(environment: .mac).classify(notification, policy: policy)
+            // Read each time, so the hidden setting takes effect without a relaunch.
+            var classifier = FoundationModelClassifier(environment: .mac)
+            classifier.sort = MacOnDeviceSort.current()
+            var result = await classifier.classify(notification, policy: policy)
             // As on the iPhone: answered by Karui Cloud, Private Cloud Compute isn't asked.
             if let invite = self?.settings.karuiCloudInvite, let cloud = await MacKaruiCloud.sort(
                 notification, classifierResult: result, policy: policy, invite: invite, environment: .mac
@@ -90,7 +107,7 @@ final class MacSorter {
             }
             inbox.setMacVerdict(MacVerdict(result), id: itemID)
             sorted(itemID)
-            SafeDiagnosticLog.shared.record("sorted here: \(item.app) \(result.category.rawValue) by \(result.engine.rawValue)\(result.isModelFallback ? " (rules stood in)" : "")")
+            SafeDiagnosticLog.shared.record("sorted here: \(item.app) \(result.category.rawValue) by \(result.engine.rawValue)\(result.isModelFallback ? " (rules stood in)" : "")\(classifier.sort == .long ? "" : ", on-device sort \(classifier.sort.rawValue)")")
         }
     }
 
