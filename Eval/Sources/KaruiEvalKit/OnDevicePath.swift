@@ -69,6 +69,12 @@ public struct OnDevicePath {
         self.locale = locale
     }
 
+    /// The graded notifications the worked-example styles show (`CategoryOnlySort`).
+    public func setExamples(fixed: [GoldenItem]? = nil, pool: [GoldenItem]? = nil) {
+        if let fixed { CategoryOnlySort.fixedExamples = fixed }
+        if let pool { CategoryOnlySort.examplePool = pool }
+    }
+
     /// Each graded item with the text the model is given, which is also its cache key.
     /// With `categoryOnly`, the same items again under each category-only style
     /// (`CategoryOnlySort`), to compare with the shipping sort.

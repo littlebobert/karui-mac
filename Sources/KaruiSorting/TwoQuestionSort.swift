@@ -11,7 +11,7 @@ import FoundationModels
 /// matched the shipping sort within noise, caught more Importants (75% against 65%),
 /// raised more false alarms (26% against 20%), and answered in 0.7 s against 4.1 s.
 /// It gives no reason, interest, tags or deadline. Karui sorts with it only behind
-/// the iPhone's developer switch (`FoundationModelClassifier.usesTwoQuestionSort`);
+/// the iPhone's developer setting (`FoundationModelClassifier.sort`);
 /// the developer eval screen and karui-eval run it too.
 @available(iOS 26.0, macOS 26.0, *)
 public enum TwoQuestionSort {
@@ -195,4 +195,58 @@ private struct GeneratedKindDecision {
         case automated
         case promotion
     }
+}
+
+/// A second experiment beside Karui's on-device sort: one yes or no, should this
+/// notification interrupt the user right now? `TwoQuestionSort`'s first question with
+/// its Important as the yes and its Neutral and Spam together as the no.
+///
+/// On Justin's 830 graded notifications (karui-eval, the Mac's model, 2026-11-30) it
+/// was level with the two-question sort in one request: 71% of Importants caught
+/// against 68%, 25% false alarms for both, in about 0.5 s. It can't answer Spam, and
+/// like the two-question sort it gives no reason, interest or tags.
+@available(iOS 26.0, macOS 26.0, *)
+public enum YesNoSort {
+    public static let instructions = """
+    Decide whether one notification should interrupt the user right now. Answer yes or no.
+
+    Yes: a person wrote to the user directly, in a direct chat, an email, or a reply to them, whether or not it asks anything; so is an app's notice that a person messaged them. Someone assigned or asked something of the user. A security or account alert about the user's own accounts, such as a new sign-in, a password change, an app given access, or fraud. A reminder of something the user booked or planned for the day it was received or the next day, including an event about to start. A change to the user's travel, or to plans happening soon. Something arriving or waiting now, such as a ride or a courier. The app marked it time sensitive. Anything matching the urgent terms.
+    No: automated messages such as receipts, digests, newsletters, delivery and status updates. Posts in a channel or group that are not written to the user, reactions, and someone confirming plans. Anything matching the summary or silence terms. Promotions, sales and offers, even with a deadline, the user's name, or a claim to be urgent. Anything the app or carrier labels spam or a scam. Everything else that is not clearly a yes.
+    When unsure: a person writing to the user is a yes, an automated or mass message is a no.
+    """
+
+    /// The model's yes or no. Karui's addressed-to-someone-else check comes after, as
+    /// it does for every on-device answer.
+    public static func interrupts(
+        _ notification: NotificationInput, policy: TriagePolicy, now: Date = .now,
+        makeSession: @Sendable (String) -> LanguageModelSession = {
+            LanguageModelSession(model: SystemLanguageModel(useCase: .general), instructions: $0)
+        }
+    ) async throws -> Bool {
+        try await makeSession(instructions)
+            .respond(to: TwoQuestionSort.prompt(for: notification, policy: policy, now: now), generating: GeneratedInterrupt.self)
+            .content.interrupt
+    }
+
+    /// What History shows as the reason: the model writes none.
+    public static func reason(interrupts: Bool) -> String {
+        interrupts
+            ? KaruiLocalization.string("It looked like something that needs you now.")
+            : KaruiLocalization.string("Nothing in it looked like it needs you now.")
+    }
+
+    /// Which sort decided, and its answer: "Yes/no sort: yes."
+    public static func detail(interrupts: Bool) -> String {
+        "\(detailPrefix): \(interrupts ? "yes" : "no")."
+    }
+
+    /// How a result's detail begins when this sort decided it.
+    public static let detailPrefix = "Yes/no sort"
+}
+
+@available(iOS 26.0, macOS 26.0, *)
+@Generable
+private struct GeneratedInterrupt {
+    @Guide(description: "True when the notification should interrupt the user right now")
+    let interrupt: Bool
 }

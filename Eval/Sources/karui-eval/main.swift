@@ -13,6 +13,10 @@ Usage:
                           its instructions and structured output, with --backend on-device
                           (Apple's model) or ollama (a model of your own, as Foundation
                           Models would run it); no variants
+      --examples FILE     With --path on-device: graded notifications (golden-set lines) the
+                          "examples" style shows every item as worked examples
+      --example-pool FILE With --path on-device: the golden set the "examples-same-app" style
+                          draws an item's same-app examples from
       --runs N            Answers per item and prompt (default 3)
       --limit N           Only the first N items, to try a variant cheaply
       --dry-run           Count what would be asked, and ask nothing
@@ -226,6 +230,10 @@ func runOnDevicePath(_ arguments: Arguments) throws {
     let limited = Array(items.prefix(try arguments.int("--limit", default: items.count)))
     let runs = try arguments.int("--runs", default: 1)
     let path = OnDevicePath(model: model, policy: try policy(arguments), locale: locale(arguments))
+    // Graded notifications for the worked-example styles: the ten shown to every
+    // item, and the set an item's same-app examples are drawn from.
+    if let url = arguments.url("--examples") { path.setExamples(fixed: try GoldenItem.load(from: url)) }
+    if let url = arguments.url("--example-pool") { path.setExamples(pool: try GoldenItem.load(from: url)) }
     var (results, itemsByPrompt) = path.prepare(
         limited, categoryOnly: arguments.flags.contains("--category-only"), only: arguments.values["--style"] ?? []
     )

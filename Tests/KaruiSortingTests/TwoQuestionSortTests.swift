@@ -35,6 +35,25 @@ final class TwoQuestionSortTests: XCTestCase {
         XCTAssertNotEqual(result(first: .summary, kind: nil, category: .summary).confidence, RuleBasedClassifier.defaultNeutralConfidence)
     }
 
+    func testTheYesNoSortHasNoSpam() {
+        let yes = FoundationModelClassifier.yesNoResult(interrupts: true)
+        XCTAssertEqual(yes.category, .notifyNow)
+        XCTAssertEqual(yes.engineDetail, "Yes/no sort: yes.")
+        let no = FoundationModelClassifier.yesNoResult(interrupts: false)
+        XCTAssertEqual(no.category, .summary)
+        XCTAssertEqual(no.engine, .onDeviceModel)
+        XCTAssertEqual(no.engineDetail, "Yes/no sort: no.")
+        XCTAssertFalse(no.reason.isEmpty)
+        XCTAssertNotEqual(no.confidence, RuleBasedClassifier.defaultNeutralConfidence)
+    }
+
+    func testTheLongPromptIsTheDefault() {
+        XCTAssertEqual(FoundationModelClassifier(environment: .init(
+            calendarContext: { _ in "" }, correspondentMatch: { _ in nil }, applyingCorrections: { result, _, _ in result },
+            conditions: { ("", "") }
+        )).sort, .long)
+    }
+
     func testEveryAnswerHasAReason() {
         for kind in TwoQuestionSort.Kind.allCases {
             XCTAssertFalse(result(first: .notifyNow, kind: kind, category: kind.category(silencesPromotions: true)).reason.isEmpty)

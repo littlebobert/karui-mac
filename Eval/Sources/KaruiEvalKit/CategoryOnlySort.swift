@@ -27,6 +27,14 @@ enum CategoryOnlySort {
         case recallCheck = "short-recall-check"
         /// Only the kind is asked; Karui's code turns it into the category.
         case kind = "kind"
+        /// One yes or no: should this interrupt the user now? No Spam answer.
+        case interrupt = "interrupt"
+        /// `shortRecall` with the same ten of the person's graded notifications in
+        /// the instructions as worked examples (`fixedExamples`).
+        case examples = "examples"
+        /// `shortRecall` with up to six of the person's graded notifications from the
+        /// same app as the one being sorted (`examplePool`), never the item itself.
+        case examplesSameApp = "examples-same-app"
 
         var description: String {
             switch self {
@@ -38,12 +46,20 @@ enum CategoryOnlySort {
             case .shortTight: "The short text again: a person writing is Important only when something is needed, and a service's mail is Neutral under any name."
             case .recallCheck: "short-recall, then a second question about what it called Important: what kind of notification is it? Only three kinds stay Important."
             case .kind: "One question, what kind of notification it is, with the category worked out from the kind by code."
+            case .interrupt: "One yes or no question: should this notification interrupt the user right now? Yes is Important, no is Neutral; it never answers Spam."
+            case .examples: "short-recall with ten of the person's graded notifications in the instructions as worked examples, the same ten for every item."
+            case .examplesSameApp: "short-recall with up to six of the person's graded notifications from the same app as worked examples, topped up from the fixed ten; never the item itself."
             }
         }
 
         /// The versions scored after Karui's addressed-to-someone-else check, as the
         /// shipping sort is. The earlier ones were scored on the model's raw answer.
-        var appliesChecks: Bool { self == .shortTight || self == .recallCheck || self == .kind }
+        var appliesChecks: Bool {
+            switch self {
+            case .shortTight, .recallCheck, .kind, .interrupt, .examples, .examplesSameApp: true
+            default: false
+            }
+        }
 
         /// What else decides the answer, so a change to it isn't answered from the cache.
         var cacheSuffix: String {
@@ -103,6 +119,72 @@ enum CategoryOnlySort {
 
     static let kindInstructions = TwoQuestionSort.kindInstructions
 
+    @Generable
+    struct InterruptDecision {
+        @Guide(description: "True when the notification should interrupt the user right now")
+        let interrupt: Bool
+    }
+
+    /// `recallInstructions` as one yes or no: its Important is the yes, and its
+    /// Neutral and Spam together are the no. The app's own text, behind its developer setting.
+    static let interruptInstructions = YesNoSort.instructions
+
+    /// The same graded notifications shown to every item, set by `--examples`.
+    nonisolated(unsafe) static var fixedExamples: [GoldenItem] = []
+    /// The graded notifications an item's same-app examples come from, set by `--example-pool`.
+    nonisolated(unsafe) static var examplePool: [GoldenItem] = []
+    static let sameAppExampleCount = 6
+
+    /// A graded notification as one line: who and what, cut short, and the grade.
+    static func exampleLine(_ item: GoldenItem) -> String? {
+        guard let label = item.labelCategory else { return nil }
+        func clean(_ text: String, _ limit: Int) -> String {
+            let visible = text.unicodeScalars.filter { !$0.properties.isDefaultIgnorableCodePoint && $0 != "\u{FFFC}" }
+            let words = String(String.UnicodeScalarView(visible)).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            return words.count > limit ? words.prefix(limit) + "…" : words
+        }
+        let grade = switch label {
+        case .notifyNow: "Important"
+        case .summary: "Neutral"
+        case .silence: "Spam"
+        }
+        return "- App: \(item.source). Title: \(clean(item.title, 70)). Text: \(clean(item.body, 150)) → \(grade)"
+    }
+
+    static func examplesBlock(_ items: [GoldenItem]) -> String {
+        let lines = items.compactMap(exampleLine)
+        guard !lines.isEmpty else { return "" }
+        return "\n\nHow this user sorted earlier notifications. Sort the new one the same way when it is the same kind of thing:\n" + lines.joined(separator: "\n")
+    }
+
+    static func isSame(_ item: GoldenItem, as notification: NotificationInput) -> Bool {
+        item.source == notification.source && item.title == notification.title && item.body == notification.body
+            && item.triagedAt == notification.receivedAt
+    }
+
+    /// Up to six graded notifications from the notification's app, the same sender's
+    /// first and then the newest, at most three of a grade so one grade can't fill
+    /// them; topped up from the fixed examples. Never the notification itself.
+    static func sameAppExamples(for notification: NotificationInput) -> [GoldenItem] {
+        let candidates = examplePool
+            .filter { $0.labelCategory != nil && $0.source.caseInsensitiveCompare(notification.source) == .orderedSame && !isSame($0, as: notification) }
+            .sorted { lhs, rhs in
+                let lhsSender = lhs.title == notification.title, rhsSender = rhs.title == notification.title
+                if lhsSender != rhsSender { return lhsSender }
+                return lhs.triagedAt > rhs.triagedAt
+            }
+        var picked: [GoldenItem] = []
+        var perGrade: [String: Int] = [:]
+        for item in candidates where picked.count < sameAppExampleCount && perGrade[item.label, default: 0] < 3 {
+            picked.append(item)
+            perGrade[item.label, default: 0] += 1
+        }
+        for item in fixedExamples where picked.count < sameAppExampleCount && !isSame(item, as: notification) && !picked.contains(item) {
+            picked.append(item)
+        }
+        return picked
+    }
+
     static let tightInstructions = """
     Sort one notification for the user as Important, Neutral, or Spam.
 
@@ -148,6 +230,13 @@ enum CategoryOnlySort {
             return (recallInstructions, shortPrompt(for: notification, policy: policy, now: now))
         case .kind:
             return (kindInstructions, shortPrompt(for: notification, policy: policy, now: now))
+        case .interrupt:
+            return (interruptInstructions, shortPrompt(for: notification, policy: policy, now: now))
+        case .examples:
+            let examples = fixedExamples.filter { !isSame($0, as: notification) }
+            return (recallInstructions + examplesBlock(examples), shortPrompt(for: notification, policy: policy, now: now))
+        case .examplesSameApp:
+            return (recallInstructions + examplesBlock(sameAppExamples(for: notification)), shortPrompt(for: notification, policy: policy, now: now))
         }
     }
 
@@ -205,6 +294,9 @@ enum CategoryOnlySort {
                 let kind = try await makeSession(instructions).respond(to: prompt, generating: KindDecision.self).content.kind
                 category = kind.category(silencesPromotions: policy.silencePromotions)
                 note = "\(kind)"
+            } else if style == .interrupt {
+                let interrupt = try await makeSession(instructions).respond(to: prompt, generating: InterruptDecision.self).content.interrupt
+                category = interrupt ? .notifyNow : .summary
             } else {
                 let first = try await makeSession(instructions).respond(to: prompt, generating: Decision.self).content.category
                 category = switch first {

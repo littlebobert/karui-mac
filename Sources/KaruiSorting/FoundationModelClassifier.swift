@@ -304,11 +304,21 @@ public struct FoundationModelClassifier: NotificationClassifying {
     /// expecting. Off when Private Cloud Compute is about to be asked the same of
     /// every answer: its word counts, and the request is saved.
     public var checksExpectedItems = true
-    /// Sorts with the two short questions (`TwoQuestionSort`) in place of the long
-    /// prompt: the iPhone's developer switch, to see how the shorter requests fare
-    /// against the background model budget. Its answer has no reason of the model's
-    /// own, and no interest or tags.
-    public var usesTwoQuestionSort = false
+    /// What the on-device model is asked.
+    public enum Sort: String, CaseIterable, Sendable {
+        /// The long prompt: a reason, the category, confidence, interest and tags.
+        case long
+        /// Two short questions (`TwoQuestionSort`): the category, then, for an
+        /// Important, what kind of notification it is.
+        case twoQuestion
+        /// One yes or no (`YesNoSort`): should this interrupt the user now?
+        case yesNo
+    }
+
+    /// The long prompt unless the iPhone's developer setting says otherwise. The short
+    /// sorts are experiments: quicker, and with no reason of the model's own, no
+    /// interest and no tags. The yes or no can't answer Spam either.
+    public var sort = Sort.long
 
     public init(environment: SortingEnvironment, makeSession: (@Sendable (String) -> LanguageModelSession)? = nil) {
         self.environment = environment
@@ -409,12 +419,14 @@ public struct FoundationModelClassifier: NotificationClassifying {
                 detail: KaruiLocalization.formatted("On-device model unavailable: %@.", String(describing: model.availability))
             )
         }
-        let usesTwoQuestionSort = usesTwoQuestionSort
+        let sort = sort
         // The long prompt reads the calendar, so it isn't built when it won't be asked.
-        // The first question's prompt stands in for the log's length.
-        let (instructions, prompt) = usesTwoQuestionSort
-            ? (TwoQuestionSort.sortInstructions, TwoQuestionSort.prompt(for: notification, policy: policy, now: now))
-            : modelInput(for: notification, policy: policy, now: now, locale: locale)
+        // A short sort's prompt stands in for the log's length.
+        let (instructions, prompt) = switch sort {
+        case .long: modelInput(for: notification, policy: policy, now: now, locale: locale)
+        case .twoQuestion: (TwoQuestionSort.sortInstructions, TwoQuestionSort.prompt(for: notification, policy: policy, now: now))
+        case .yesNo: (YesNoSort.instructions, TwoQuestionSort.prompt(for: notification, policy: policy, now: now))
+        }
         let session = makeSession?(instructions) ?? LanguageModelSession(model: model, instructions: instructions)
         let tagsWhenSorting = policy.tagsWhenSorting
 
@@ -441,11 +453,19 @@ public struct FoundationModelClassifier: NotificationClassifying {
                         ))
                     }
                 }
-                if usesTwoQuestionSort {
+                switch sort {
+                case .long:
+                    break
+                case .twoQuestion:
                     let decision = try await TwoQuestionSort.decide(notification, policy: policy, now: now) { instructions in
                         makeSession?(instructions) ?? LanguageModelSession(model: model, instructions: instructions)
                     }
                     return .success(Self.twoQuestionResult(decision))
+                case .yesNo:
+                    let interrupts = try await YesNoSort.interrupts(notification, policy: policy, now: now) { instructions in
+                        makeSession?(instructions) ?? LanguageModelSession(model: model, instructions: instructions)
+                    }
+                    return .success(Self.yesNoResult(interrupts: interrupts))
                 }
                 // No deadline is asked for here: a reminder is only ever made from
                 // Private Cloud Compute's answer, which is asked when the text names a day.
@@ -515,9 +535,21 @@ public struct FoundationModelClassifier: NotificationClassifying {
     /// A yes to one plain question; the model isn't asked how sure it is.
     static let expectedMatchConfidence = 0.9
 
-    /// The two-question sort isn't asked how sure it is either. Not the rules' own
+    /// The short sorts aren't asked how sure they are either. Not the rules' own
     /// `defaultNeutralConfidence`, which marks a notification the model never saw.
-    static let twoQuestionConfidence = 0.8
+    static let shortSortConfidence = 0.8
+
+    /// The yes or no as a result: yes is Important and no is Neutral. It has no Spam;
+    /// the rules after the model still silence what the person told them to.
+    static func yesNoResult(interrupts: Bool) -> TriageResult {
+        TriageResult(
+            category: interrupts ? .notifyNow : .summary,
+            confidence: shortSortConfidence,
+            reason: YesNoSort.reason(interrupts: interrupts),
+            engine: .onDeviceModel,
+            engineDetail: YesNoSort.detail(interrupts: interrupts)
+        )
+    }
 
     /// The two-question sort's answer as a result. The kind stands in for a reason,
     /// and the detail keeps both answers, so History and a golden set show which sort
@@ -525,7 +557,7 @@ public struct FoundationModelClassifier: NotificationClassifying {
     static func twoQuestionResult(_ decision: TwoQuestionSort.Decision) -> TriageResult {
         TriageResult(
             category: decision.category,
-            confidence: twoQuestionConfidence,
+            confidence: shortSortConfidence,
             reason: TwoQuestionSort.reason(for: decision),
             engine: .onDeviceModel,
             engineDetail: TwoQuestionSort.detail(for: decision)
