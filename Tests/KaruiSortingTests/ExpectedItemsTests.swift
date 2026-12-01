@@ -228,4 +228,32 @@ final class ExpectedItemsTests: XCTestCase {
         let older = try JSONDecoder().decode(TriagePolicy.self, from: JSONSerialization.data(withJSONObject: object))
         XCTAssertEqual(older.expectedItems, [])
     }
+
+    /// The on-device model's yes needs words from the notification behind it.
+    func testAQuoteCountsOnlyWhenItIsInTheNotification() {
+        let reply = NotificationInput(
+            source: "Reddit", title: "u/sam replied to your post in r/shortcuts", body: "Thanks for posting!\nVery useful.", sender: "u/sam"
+        )
+        XCTAssertTrue(ExpectedItems.isQuoted("u/sam replied to your post in r/shortcuts", in: reply))
+        XCTAssertTrue(ExpectedItems.isQuoted("“Replied to your post”", in: reply), "case, spacing and punctuation don't matter")
+        XCTAssertTrue(ExpectedItems.isQuoted("Thanks for posting! Very useful.", in: reply), "across a line break")
+        XCTAssertFalse(ExpectedItems.isQuoted("none", in: reply))
+        XCTAssertFalse(ExpectedItems.isQuoted("None.", in: reply))
+        XCTAssertFalse(ExpectedItems.isQuoted("", in: reply))
+        XCTAssertFalse(ExpectedItems.isQuoted("Respond using the following JSON format", in: reply), "the model's own words")
+        let post = NotificationInput(source: "Reddit", title: "TokyoTravel:", body: "Beware of Wagyu Ramen in Ginza", sender: "TokyoTravel:")
+        XCTAssertFalse(ExpectedItems.isQuoted("replied to your post", in: post))
+        let delivery = NotificationInput(source: "Yamato", title: "お荷物お届けのお知らせ", body: "本日 14時〜16時 にお荷物をお届け予定です。")
+        XCTAssertTrue(ExpectedItems.isQuoted("にお荷物をお届け予定です。", in: delivery))
+    }
+
+    func testTheProofIsAskedAboutTheSameItemAndNotification() throws {
+        var policy = TriagePolicy.standard
+        let item = try XCTUnwrap(policy.addExpectedItem("a reply on my Reddit post", lasting: .untilArrival))
+        let post = NotificationInput(source: "Reddit", title: "TokyoTravel:", body: "Beware of Wagyu Ramen in Ginza")
+        let proof = ExpectedItems.proofInput(for: item, notification: post)
+        XCTAssertEqual(proof.prompt, ExpectedItems.matchInput(for: item, notification: post).prompt)
+        XCTAssertTrue(proof.instructions.contains("Copy those words exactly"))
+        XCTAssertNotEqual(proof.instructions, ExpectedItems.matchInput(for: item, notification: post).instructions)
+    }
 }

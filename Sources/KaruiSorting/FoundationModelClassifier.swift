@@ -292,6 +292,22 @@ private struct GeneratedExpectedMatch {
     let isIt: Bool
 }
 
+/// The words that back up a yes to `GeneratedExpectedMatch`, asked on its own
+/// (`ExpectedItems.proofInput`). The kind of event comes first, so the quote follows
+/// from it.
+@available(iOS 26.0, macOS 26.0, *)
+@Generable
+private struct GeneratedExpectedProof {
+    @Guide(description: "What kind of event the notification itself reports, in a few words: for example a reply to the person, a new post in a community, a delivery, a receipt, a promotion")
+    let kind: String
+
+    @Guide(description: "The exact words copied from the notification that show it is the kind of event the person is waiting for, or the word none")
+    let quote: String
+
+    @Guide(description: "True only when the quoted words show the notification is what the person is waiting for")
+    let isIt: Bool
+}
+
 @available(iOS 26.0, macOS 26.0, *)
 public struct FoundationModelClassifier: NotificationClassifying {
     public static let logger = Logger(subsystem: "com.justin.henry.karui", category: "Classifier")
@@ -442,8 +458,10 @@ public struct FoundationModelClassifier: NotificationClassifying {
                     let (matchInstructions, matchPrompt) = ExpectedItems.matchInput(for: item, notification: notification)
                     let matchSession = makeSession?(matchInstructions) ?? LanguageModelSession(model: model, instructions: matchInstructions)
                     let match = try await matchSession.respond(to: matchPrompt, generating: GeneratedExpectedMatch.self).content
-                    // It's Important whatever else it is, so sorting isn't asked as well.
-                    if match.isIt {
+                    // A yes counts only with words from the notification to show for
+                    // it, asked for in a request of their own. Then it's Important
+                    // whatever else it is, so sorting isn't asked as well.
+                    if match.isIt, try await Self.isProven(item, notification, model: model, makeSession: makeSession) {
                         return Result<TriageResult, any Error>.success(ExpectedItems.marking(
                             TriageResult(
                                 category: .notifyNow, confidence: Self.expectedMatchConfidence, reason: match.what,
@@ -564,13 +582,31 @@ public struct FoundationModelClassifier: NotificationClassifying {
         )
     }
 
-    /// Whether the on-device model says the notification is the item: the question
-    /// `classify` asks, on its own, as karui-eval scores it. Nil when it didn't answer.
+    /// Whether the on-device model says the notification is the item, and backs it
+    /// up: the questions `classify` asks, on their own, as karui-eval scores them. Nil
+    /// when it didn't answer.
     public func isExpected(_ item: ExpectedItem, _ notification: NotificationInput) async -> (isIt: Bool, what: String)? {
+        let model = SystemLanguageModel(useCase: .general)
         let (instructions, prompt) = ExpectedItems.matchInput(for: item, notification: notification)
-        let session = makeSession?(instructions) ?? LanguageModelSession(model: SystemLanguageModel(useCase: .general), instructions: instructions)
+        let session = makeSession?(instructions) ?? LanguageModelSession(model: model, instructions: instructions)
         guard let match = try? await session.respond(to: prompt, generating: GeneratedExpectedMatch.self).content else { return nil }
-        return (match.isIt, match.what)
+        guard match.isIt else { return (false, match.what) }
+        guard let proven = try? await Self.isProven(item, notification, model: model, makeSession: makeSession) else { return nil }
+        return (proven, match.what)
+    }
+
+    /// The second request behind a yes: the model quotes the words that show the
+    /// notification is the item, and Karui checks they are in it.
+    private static func isProven(
+        _ item: ExpectedItem,
+        _ notification: NotificationInput,
+        model: SystemLanguageModel,
+        makeSession: (@Sendable (String) -> LanguageModelSession)?
+    ) async throws -> Bool {
+        let (instructions, prompt) = ExpectedItems.proofInput(for: item, notification: notification)
+        let session = makeSession?(instructions) ?? LanguageModelSession(model: model, instructions: instructions)
+        let proof = try await session.respond(to: prompt, generating: GeneratedExpectedProof.self).content
+        return proof.isIt && ExpectedItems.isQuoted(proof.quote, in: notification)
     }
 
     private static func modelResult(
