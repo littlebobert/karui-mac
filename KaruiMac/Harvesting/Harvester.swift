@@ -5,7 +5,9 @@ import KaruiLinkKit
 /// the app's own data.
 enum ReadProbe: Equatable, Sendable {
     case spark(messagePrimaryKey: Int64)
-    case slack(channelID: String, timestamp: String)
+    /// `thread` is the first message of the thread a reply is in; nil for a post
+    /// outside a thread.
+    case slack(teamID: String, channelID: String, timestamp: String, thread: String?)
     case messages(guid: String)
 }
 

@@ -143,6 +143,68 @@ final class SlackLinkTests: XCTestCase {
         XCTAssertNil(SlackLog.lastRead(channelID: "C0NOTTHERE0", in: log))
     }
 
+    func testAThreadReplyIsReadOnceTheThreadsAreAllReadAfterItArrived() {
+        let arrival = """
+        [15:05:41.506] info: Store: NEW_NOTIFICATION {
+          "id": "T0123ABCDEF|msg|C0ABCDEFGHI|1791879300.000200|1791879249.798639",
+          "msg": "1791879300.000200",
+        }
+        [15:05:41.901] info: [RTM-THREADS] (T0123ABCDEF) update_global_thread_state has_unreads:true mention_count:1 ts:1791879300.700000
+        """
+        func isRead(_ log: String, team: String = "T0123ABCDEF") -> Bool {
+            SlackLog.threadsWereRead(afterReply: "1791879300.000200", teamID: team, in: log)
+        }
+        XCTAssertFalse(isRead(arrival), "arrived, and unread since")
+
+        // Another thread was marked last, so the line carries that thread's older time.
+        let allRead = arrival + "\n[15:05:43.748] info: [RTM-THREADS] (T0123ABCDEF) update_global_thread_state has_unreads:false mention_count:0 ts:1791870000.000100"
+        XCTAssertTrue(isRead(allRead))
+        XCTAssertFalse(isRead(allRead, team: "T0000000000"), "another workspace's threads")
+
+        let readBefore = "[15:05:40.100] info: [RTM-THREADS] (T0123ABCDEF) update_global_thread_state has_unreads:false mention_count:0 ts:1791879299.000100\n" + arrival
+        XCTAssertFalse(isRead(readBefore), "all read before the reply came isn't a read of it")
+
+        let anotherStillUnread = arrival + "\n[15:05:43.748] info: [RTM-THREADS] (T0123ABCDEF) update_global_thread_state has_unreads:true mention_count:0 ts:1791879300.000200"
+        XCTAssertFalse(isRead(anotherStillUnread), "Slack doesn't say which thread is still unread")
+    }
+
+    func testAThreadReplyIsReadByTheLinesOwnTimeWhenTheLogHasTurnedOver() {
+        func isRead(_ time: String) -> Bool {
+            SlackLog.threadsWereRead(
+                afterReply: "1791879300.000200", teamID: "T0123ABCDEF",
+                in: "[15:05:43.748] info: [RTM-THREADS] (T0123ABCDEF) update_global_thread_state has_unreads:false mention_count:0 ts:\(time)"
+            )
+        }
+        XCTAssertTrue(isRead("1791879300.000200"), "the mark reached the reply")
+        XCTAssertTrue(isRead("1791879302.500000"), "all read at a later moment")
+        XCTAssertFalse(isRead("1791879299.000100"), "can't tell it was after the reply")
+    }
+
+    func testReadingAReplyInItsThreadCountsThoughTheChannelsMarkerStaysBehind() async throws {
+        let support = FileManager.default.temporaryDirectory.appending(path: "SlackLinkTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: support.appending(path: "logs/default"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: support) }
+        try Data("""
+        [15:04:48.210] info: [UNREAD-COUNTS] (T0123ABCDEF) Counting unreads in C0ABCDEFGHI because last_read changed to 1791879200.000100
+        [15:05:41.506] info: Store: NEW_NOTIFICATION {
+          "msg": "1791879300.000200",
+        }
+        [15:05:43.748] info: [RTM-THREADS] (T0123ABCDEF) update_global_thread_state has_unreads:false mention_count:0 ts:1791879300.000200
+        """.utf8).write(to: support.appending(path: "logs/default/webapp-console.log"))
+        let harvester = SlackHarvester(supportDirectory: support)
+        func probe(thread: String?, channel: String = "C0ABCDEFGHI") -> ReadProbe {
+            .slack(teamID: "T0123ABCDEF", channelID: channel, timestamp: "1791879300.000200", thread: thread)
+        }
+        let reply = await harvester.isRead(probe(thread: "1791879249.798639"))
+        XCTAssertEqual(reply, true)
+        let post = await harvester.isRead(probe(thread: nil))
+        XCTAssertEqual(post, false, "a post in the channel goes by the channel's marker alone")
+        let firstMessage = await harvester.isRead(probe(thread: "1791879300.000200"))
+        XCTAssertEqual(firstMessage, false, "a thread's first message is a post in the channel")
+        let unknownChannel = await harvester.isRead(probe(thread: nil, channel: "C0NOTTHERE0"))
+        XCTAssertNil(unknownChannel, "no marker logged: the log can't say")
+    }
+
     func testChannelIsReadFromTheLoggedNotification() {
         let log = """
         [17:14:09.001] info: showing notification

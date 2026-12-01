@@ -27,7 +27,7 @@ struct SlackHarvester: NotificationHarvester {
         let thread = message.channelID != nil
             ? message.thread
             : log.flatMap { SlackLog.thread(forMessageTimestamp: message.timestamp, in: $0) }
-        let probe = ReadProbe.slack(channelID: channelID, timestamp: message.timestamp)
+        let probe = ReadProbe.slack(teamID: message.teamID, channelID: channelID, timestamp: message.timestamp, thread: thread)
         if let rootState, let workspace = SlackLink.workspaceURL(teamID: message.teamID, rootState: rootState),
            let url = SlackLink.permalink(workspace: workspace, channelID: channelID, timestamp: message.timestamp, thread: thread) {
             return HarvestedLink(link: record.deepLink(as: .slack, url: url, opensExactContent: true), readProbe: probe, notificationID: record.id)
@@ -38,14 +38,21 @@ struct SlackHarvester: NotificationHarvester {
     }
 
     /// Slack logs each channel's read marker as it moves; the message is read once
-    /// the marker has reached its timestamp.
+    /// the marker has reached its timestamp. Reading a reply in its thread doesn't
+    /// move that marker, so a reply is also read once Slack logs the workspace's
+    /// threads as all read after it arrived.
     func isRead(_ probe: ReadProbe) async -> Bool? {
-        guard case .slack(let channelID, let timestamp) = probe else { return nil }
-        guard let log = try? String(contentsOf: supportDirectory.appending(path: "logs/default/webapp-console.log"), encoding: .utf8),
-              let lastRead = SlackLog.lastRead(channelID: channelID, in: log) else {
+        guard case .slack(let teamID, let channelID, let timestamp, let thread) = probe else { return nil }
+        guard let log = try? String(contentsOf: supportDirectory.appending(path: "logs/default/webapp-console.log"), encoding: .utf8) else {
             return nil
         }
-        return (Double(lastRead) ?? 0) >= (Double(timestamp) ?? .infinity)
+        let lastRead = SlackLog.lastRead(channelID: channelID, in: log)
+        if let lastRead, (Double(lastRead) ?? 0) >= (Double(timestamp) ?? .infinity) { return true }
+        if let thread, thread != timestamp,
+           SlackLog.threadsWereRead(afterReply: timestamp, teamID: teamID, in: log) {
+            return true
+        }
+        return lastRead == nil ? nil : false
     }
 }
 
@@ -158,6 +165,27 @@ enum SlackLog {
             if latest == nil || value > latest!.value { latest = (value, String(match.1)) }
         }
         return latest?.text
+    }
+
+    /// Whether Slack logged the workspace's threads as all read once this reply had
+    /// arrived: a line like
+    /// `[RTM-THREADS] (T0123ABCDEF) update_global_thread_state has_unreads:false mention_count:0 ts:1791879249.798639`
+    /// that comes after the log first names the reply, or whose own timestamp is no
+    /// earlier than the reply's (the reply the mark reached, or the time of the
+    /// event), for when the log has turned over since the reply arrived. With another
+    /// thread still unread Slack never logs the line, and the reply counts as unread.
+    static func threadsWereRead(afterReply timestamp: String, teamID: String, in log: String) -> Bool {
+        guard let reply = Double(timestamp) else { return false }
+        var hasArrived = false
+        for line in log.split(separator: "\n") {
+            if line.contains("(\(teamID)) update_global_thread_state has_unreads:false") {
+                if hasArrived { return true }
+                if let match = line.firstMatch(of: /\bts:(\d+\.\d+)/), let value = Double(match.1), value >= reply { return true }
+            } else if !hasArrived, line.contains(timestamp) {
+                hasArrived = true
+            }
+        }
+        return false
     }
 
     /// Slack logs each notification it shows as a pretty-printed JSON object, one
