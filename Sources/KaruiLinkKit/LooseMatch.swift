@@ -35,7 +35,7 @@ public enum LooseMatch {
         let body = NotificationFingerprint.normalize(one.body), otherBody = NotificationFingerprint.normalize(other.body)
         guard !body.isEmpty, !otherBody.isEmpty else { return false }
         if body == otherBody || body.hasSuffix(otherBody) || otherBody.hasSuffix(body) { return true }
-        return sameTextAfterSubject(one, body: body, other, otherBody: otherBody)
+        return sameTextAfterSubject(one, body: body, other, otherBody: otherBody, subjectsMayDiffer: app == KnownApp.messages.rawValue)
     }
 
     /// Shorter than this, two texts from the same sender that start alike, as "Hi"
@@ -46,7 +46,15 @@ public enum LooseMatch {
     /// the subject apart and a longer preview of the text. So: the same subject, as a
     /// subtitle or at the start of the text, and after it the same text as far as
     /// the shorter goes.
-    private static func sameTextAfterSubject(_ one: Fields, body: String, _ other: Fields, otherBody: String) -> Bool {
+    ///
+    /// Messages: a group message's subtitle is who it went to, and each device words
+    /// that its own way ("To you & Sam" on the iPhone, "To you, Kim & Sam" on the
+    /// Mac, which counts the sender). The iPhone's text starts with its own. A short
+    /// message matches by its ending; a long one is cut short at each device's own
+    /// length, so with `subjectsMayDiffer` each text is read after its own subtitle.
+    private static func sameTextAfterSubject(
+        _ one: Fields, body: String, _ other: Fields, otherBody: String, subjectsMayDiffer: Bool
+    ) -> Bool {
         let subject = NotificationFingerprint.normalize(one.subtitle)
         let otherSubject = NotificationFingerprint.normalize(other.subtitle)
         func afterSubject(_ text: String, _ subject: String) -> Substring? {
@@ -57,8 +65,8 @@ public enum LooseMatch {
         let texts: (Substring?, Substring?)
         switch (subject.isEmpty, otherSubject.isEmpty) {
         case (false, false):
-            guard subject == otherSubject else { return false }
-            texts = (afterSubject(body, subject) ?? Substring(body), afterSubject(otherBody, subject) ?? Substring(otherBody))
+            guard subject == otherSubject || subjectsMayDiffer else { return false }
+            texts = (afterSubject(body, subject) ?? Substring(body), afterSubject(otherBody, otherSubject) ?? Substring(otherBody))
         case (false, true): texts = (afterSubject(body, subject) ?? Substring(body), afterSubject(otherBody, subject))
         case (true, false): texts = (afterSubject(body, otherSubject), afterSubject(otherBody, otherSubject) ?? Substring(otherBody))
         case (true, true): texts = (Substring(body), Substring(otherBody))

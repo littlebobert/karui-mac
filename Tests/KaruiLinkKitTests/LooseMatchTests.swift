@@ -55,6 +55,29 @@ final class LooseMatchTests: XCTestCase {
         XCTAssertTrue(LooseMatch.sameNotification(app: "Spark", mac, phone))
     }
 
+    /// A long group message in Messages: each device names who it went to its own
+    /// way, and cuts the text at its own length.
+    func testALongMessagesGroupMessageMatchesThoughEachDeviceNamesTheGroupItsOwnWay() {
+        let text = "I can visit the office in spring. They won’t pay for me to work from there, so it would be a short trip."
+        let phone = LooseMatch.Fields(
+            title: "Kim", subtitle: "To you & Sam Reyes", body: "To you & Sam Reyes\n" + text.prefix(70)
+        )
+        let mac = LooseMatch.Fields(title: "Kim", subtitle: "To you, Kim & Sam Reyes", body: String(text.prefix(95)))
+        XCTAssertTrue(LooseMatch.sameNotification(app: "Messages", phone, mac))
+        XCTAssertTrue(LooseMatch.sameNotification(app: "Messages", mac, phone))
+        // A short one, as before: the iPhone's text ends with the Mac's.
+        let shortPhone = LooseMatch.Fields(title: "Kim", subtitle: "To you & Sam Reyes", body: "To you & Sam Reyes\nOh so soon")
+        let shortMac = LooseMatch.Fields(title: "Kim", subtitle: "To you, Kim & Sam Reyes", body: "Oh so soon")
+        XCTAssertTrue(LooseMatch.sameNotification(app: "Messages", shortPhone, shortMac))
+        // Another long message from the same person isn't it.
+        let otherMac = LooseMatch.Fields(
+            title: "Kim", subtitle: "To you, Kim & Sam Reyes", body: "I can’t make it on Friday after all, something came up at work. Next week?"
+        )
+        XCTAssertFalse(LooseMatch.sameNotification(app: "Messages", phone, otherMac))
+        // Elsewhere a different subtitle is a different subject, and so another email.
+        XCTAssertFalse(LooseMatch.sameNotification(app: "Spark", phone, mac))
+    }
+
     /// Two short texts from one sender that only start alike are two notifications.
     func testShortTextsThatOnlyStartAlikeDontMatch() {
         let hi = LooseMatch.Fields(title: "Mika", subtitle: nil, body: "Hi")
