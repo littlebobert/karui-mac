@@ -108,13 +108,19 @@ public enum LooseMatch {
 
     /// A Slack direct message: the iPhone's is titled by the sender, with no
     /// subtitle; the Mac's is titled by the workspace, with the sender as its
-    /// subtitle. So: the same sender, and the same text as far as both go.
+    /// subtitle. A reply in a direct message's thread is titled "Reply from sender"
+    /// on the iPhone and is the same as any other on the Mac. So: the same sender,
+    /// and the same text as far as both go.
     public static func slackDirectMessage(_ phone: Fields, _ mac: Fields) -> Bool {
         guard NotificationFingerprint.normalize(phone.subtitle).isEmpty else { return false }
-        let sender = NotificationFingerprint.normalize(phone.title)
+        var sender = Substring(NotificationFingerprint.normalize(phone.title))
+        if sender.hasPrefix(slackThreadReplyPrefix) { sender = sender.dropFirst(slackThreadReplyPrefix.count) }
         guard !sender.isEmpty, sender == NotificationFingerprint.normalize(mac.subtitle) else { return false }
         return sameSlackText(Substring(NotificationFingerprint.normalize(phone.body)), macBody: mac.body)
     }
+
+    /// How Slack for iPhone titles a reply in a direct message's thread, normalized.
+    private static let slackThreadReplyPrefix = "reply from "
 
     /// The iPhone's text against the Mac's, each cut short at its own length. A bot's
     /// post has no "sender: " before it, and its own text may hold ": ", as in "Tag:

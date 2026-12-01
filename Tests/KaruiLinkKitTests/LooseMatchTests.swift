@@ -111,4 +111,17 @@ final class LooseMatchTests: XCTestCase {
         let post = LooseMatch.Fields(title: "Sam Reyes", subtitle: "To #design", body: "To #design\nSorry I gotta head out for lunch")
         XCTAssertFalse(LooseMatch.slackDirectMessage(post, mac))
     }
+
+    /// A reply in a direct message's thread: "Reply from sender" on the iPhone, and
+    /// the workspace with the sender as its subtitle on the Mac, like any other.
+    func testAReplyInASlackDirectMessageThreadMatches() {
+        let phone = LooseMatch.Fields(title: "Reply from Sam Reyes", subtitle: nil, body: "thank you!")
+        let mac = LooseMatch.Fields(title: "Kotoba", subtitle: "Sam Reyes", body: "thank you!")
+        XCTAssertTrue(LooseMatch.sameNotification(app: "Slack", phone, mac))
+        XCTAssertTrue(LooseMatch.sameNotification(app: "Slack", mac, phone))
+        let otherSender = LooseMatch.Fields(title: "Kotoba", subtitle: "Mika", body: "thank you!")
+        XCTAssertFalse(LooseMatch.sameNotification(app: "Slack", phone, otherSender))
+        let otherText = LooseMatch.Fields(title: "Kotoba", subtitle: "Sam Reyes", body: "see you then")
+        XCTAssertFalse(LooseMatch.sameNotification(app: "Slack", phone, otherText))
+    }
 }
