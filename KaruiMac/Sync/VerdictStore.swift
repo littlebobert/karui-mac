@@ -119,6 +119,22 @@ actor VerdictStore {
         case delete
         /// A deletion taken back before the iPhone acted on it, or restored after.
         case undelete
+        /// Not the person's doing: bulk mail from a new sender, which the iPhone's
+        /// model called Important (`BulkMailCap`). The iPhone lowers it to Neutral.
+        case capBulkMail
+    }
+
+    /// The action as the iPhone reads it off the record: its own field, and `actionAt`,
+    /// which is what the iPhone's subscription watches.
+    static func write(_ action: Action, to record: CKRecord, at now: Date) {
+        switch action {
+        case .read: record[VerdictRecordSchema.readAt] = now
+        case .category(let category): record[VerdictRecordSchema.requestedCategory] = category
+        case .delete: record[VerdictRecordSchema.deletedAt] = now
+        case .undelete: record[VerdictRecordSchema.deletedAt] = nil
+        case .capBulkMail: record[VerdictRecordSchema.macCap] = VerdictRecordSchema.macCapBulkMail
+        }
+        record[VerdictRecordSchema.actionAt] = now
     }
 
     func apply(_ action: Action, to fingerprints: [String]) async {
@@ -128,15 +144,7 @@ actor VerdictStore {
             let fetched = try await database.records(for: ids)
             let now = Date()
             let records = fetched.values.compactMap { try? $0.get() }
-            for record in records {
-                switch action {
-                case .read: record[VerdictRecordSchema.readAt] = now
-                case .category(let category): record[VerdictRecordSchema.requestedCategory] = category
-                case .delete: record[VerdictRecordSchema.deletedAt] = now
-                case .undelete: record[VerdictRecordSchema.deletedAt] = nil
-                }
-                record[VerdictRecordSchema.actionAt] = now
-            }
+            for record in records { Self.write(action, to: record, at: now) }
             guard !records.isEmpty else { return }
             _ = try await database.modifyRecords(saving: records, deleting: [], savePolicy: .changedKeys)
             SafeDiagnosticLog.shared.record("verdicts: \(action) sent for \(records.count) of \(fingerprints.count)")
@@ -183,7 +191,8 @@ actor VerdictStore {
             sender: record.encryptedValues[VerdictRecordSchema.sender] as? String,
             recipients: record.encryptedValues[VerdictRecordSchema.recipients] as? String,
             engine: record[VerdictRecordSchema.engine] as? String,
-            tags: VerdictRecordSchema.tags(from: record.encryptedValues[VerdictRecordSchema.tags] as? String)
+            tags: VerdictRecordSchema.tags(from: record.encryptedValues[VerdictRecordSchema.tags] as? String),
+            macCap: record[VerdictRecordSchema.macCap] as? String
         )
     }
 

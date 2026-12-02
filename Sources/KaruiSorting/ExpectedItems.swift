@@ -203,6 +203,20 @@ public enum ExpectedItems {
         return marking(result, as: item, locale: locale)
     }
 
+    /// Whether a result's detail is the one `marking` writes, in any of the languages
+    /// given: how a saved result is known to be something the person was expecting,
+    /// where the item's ID wasn't kept.
+    public static func isMatchDetail(_ detail: String?, locales: [Locale] = [.current, Locale(identifier: "en")]) -> Bool {
+        guard let detail, !detail.isEmpty else { return false }
+        return locales.contains { locale in
+            let written = KaruiLocalization.formatted(matchDetailKey, "\u{1}", locale: locale)
+            guard let opening = written.components(separatedBy: "\u{1}").first, !opening.isEmpty else { return false }
+            return detail.hasPrefix(opening)
+        }
+    }
+
+    private static let matchDetailKey = "Matches what you’re expecting: “%@”."
+
     /// The result as Important, naming the item it is.
     public static func marking(_ result: TriageResult, as item: ExpectedItem, locale: Locale = .current) -> TriageResult {
         var expected = TriageResult(
@@ -210,7 +224,7 @@ public enum ExpectedItems {
             confidence: result.confidence,
             reason: result.reason,
             engine: result.engine,
-            engineDetail: KaruiLocalization.formatted("Matches what you’re expecting: “%@”.", item.text, locale: locale),
+            engineDetail: KaruiLocalization.formatted(matchDetailKey, item.text, locale: locale),
             resolvedVIPIdentityID: result.resolvedVIPIdentityID,
             resolvedVIPDisplayName: result.resolvedVIPDisplayName,
             interest: result.interest

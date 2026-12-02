@@ -1,4 +1,5 @@
 import Foundation
+import KaruiLinkKit
 import KaruiSorting
 
 /// This Mac's own verdict on a notification, sorted with the iPhone's settings. Shown
@@ -55,6 +56,12 @@ final class MacSorter {
         didSet { if backoff != oldValue { backoff.save(to: defaults) } }
     }
     private let defaults: UserDefaults
+    /// Whether the mail app marks an email as bulk mail from a sender new to the
+    /// person, for one the harvest hasn't found yet: nil when the app doesn't say.
+    var looksUpBulkMail: @MainActor (Inbox.Item) -> Bool? = { item in
+        guard let subject = item.subtitle, !subject.isEmpty else { return nil }
+        return SparkHarvester().email(subject: subject, near: item.deliveredAt, logsMiss: false)?.isBulkFromNewSender
+    }
 
     init(settings: SortingSettingsStore, defaults: UserDefaults = .standard) {
         self.settings = settings
@@ -105,9 +112,21 @@ final class MacSorter {
                     SafeDiagnosticLog.shared.record("second opinion: paused for \(Int(pause / 60)) min after failing; the on-device model's answers stand; PCC quota: \(PrivateCloudComputeQuota.describe())")
                 }
             }
+            // Last, so it holds whichever model answered: no model can tell bulk mail
+            // from a person writing by a notification's first lines.
+            var cappedNote = ""
+            if let self, result.category == .notifyNow, item.app == KnownApp.spark.rawValue,
+               inbox.item(id: itemID)?.isBulkFromNewSender == true || self.looksUpBulkMail(item) == true {
+                inbox.markBulkFromNewSender(fingerprint: item.fingerprint, notificationID: itemID)
+                let capped = MacBulkMail.capped(result, for: notification, policy: policy)
+                if capped.category != result.category {
+                    result = capped
+                    cappedNote = ", lowered: bulk mail from a new sender"
+                }
+            }
             inbox.setMacVerdict(MacVerdict(result), id: itemID)
             sorted(itemID)
-            SafeDiagnosticLog.shared.record("sorted here: \(item.app) \(result.category.rawValue) by \(result.engine.rawValue)\(result.isModelFallback ? " (rules stood in)" : "")\(classifier.sort == .long ? "" : ", on-device sort \(classifier.sort.rawValue)")")
+            SafeDiagnosticLog.shared.record("sorted here: \(item.app) \(result.category.rawValue) by \(result.engine.rawValue)\(result.isModelFallback ? " (rules stood in)" : "")\(classifier.sort == .long ? "" : ", on-device sort \(classifier.sort.rawValue)")\(cappedNote)")
         }
     }
 

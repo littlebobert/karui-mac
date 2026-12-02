@@ -38,6 +38,7 @@ final class AppCoordinator {
                 // Only the iPhone got these; it doesn't send its translations.
                 for id in added { self.translations.translate(id, in: self.inbox) }
                 self.linkFromVerdicts(verdicts)
+                self.holdDownBulkMail()
                 self.noteVerdictsArrived(verdicts)
                 self.bannerIfAtMac(added)
                 self.repostIfFocused()
@@ -498,6 +499,10 @@ final class AppCoordinator {
             + " · title \(record.title?.count ?? 0), subtitle \(record.subtitle?.count ?? 0), body \(record.body?.count ?? 0)"
         )
         inbox.setLink(link, for: record)
+        if harvested.isBulkFromNewSender == true {
+            inbox.markBulkFromNewSender(fingerprint: link.fingerprint, notificationID: Inbox.id(for: record))
+            holdDownBulkMail()
+        }
         let sent = await sync.send(link)
         if let readAt = sent?.readAt {
             inbox.markRead(fingerprint: link.fingerprint, at: readAt)
@@ -505,6 +510,38 @@ final class AppCoordinator {
             await readWatcher.track(harvested)
         }
         relinkMismatched()
+    }
+
+    /// Emails Spark here marks as bulk mail from a sender new to the person, which a
+    /// model called Important (`BulkMailCap`): this Mac's own answer comes down, when
+    /// the mark arrived after the sort, and the iPhone's is held down here and the
+    /// iPhone told once, so it lowers its own and withdraws its alert. Run when a mark
+    /// or the iPhone's verdicts arrive.
+    private func holdDownBulkMail(now: Date = Date()) {
+        guard let policy = sortingSettings.policy else { return }
+        var lowered = 0
+        var toTell = Set<String>()
+        for item in inbox.items where item.isBulkFromNewSender && item.chosenCategory == nil
+            && now.timeIntervalSince(item.deliveredAt) < MacBulkMail.reach {
+            if let own = item.macVerdict, let capped = MacBulkMail.lowered(own, of: item, policy: policy) {
+                inbox.setMacVerdict(capped, id: item.id)
+                lowered += 1
+            }
+            // Asked once: not again by this Mac, and not after the iPhone's refusal.
+            if let verdict = item.verdict, item.cappedCategory == nil, verdict.macCap != VerdictRecordSchema.macCapDeclined,
+               MacBulkMail.holdsDown(verdict, of: item, policy: policy) {
+                inbox.setCappedCategory("summary", id: item.id)
+                toTell.insert(item.fingerprint)
+            }
+        }
+        guard lowered > 0 || !toTell.isEmpty else { return }
+        SafeDiagnosticLog.shared.record("bulk mail from a new sender: lowered \(lowered) here, told the iPhone about \(toTell.count)")
+        if !toTell.isEmpty {
+            let verdicts = verdicts
+            Task { await verdicts.apply(.capBulkMail, to: Array(toTell)) }
+        }
+        repostIfFocused()
+        banners.remove(ids: inbox.items.filter { !$0.isUnread }.map(\.id))
     }
 
     /// A link whose item took the iPhone's fingerprint in a loose match goes again
@@ -603,6 +640,10 @@ final class AppCoordinator {
                 else { continue }
                 found += 1
                 self.inbox.setLink(harvested.link)
+                if harvested.isBulkFromNewSender == true {
+                    self.inbox.markBulkFromNewSender(fingerprint: harvested.link.fingerprint)
+                    self.holdDownBulkMail()
+                }
                 let sent = await self.sync.send(harvested.link)
                 if let readAt = sent?.readAt {
                     self.inbox.markRead(fingerprint: harvested.link.fingerprint, at: readAt)

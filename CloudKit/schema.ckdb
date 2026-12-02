@@ -36,6 +36,7 @@ DEFINE SCHEMA
         heldAt            TIMESTAMP QUERYABLE,
         interest          INT64,
         isUnread          INT64,
+        macCap            STRING,
         macCategory       STRING,
         macConfidence     DOUBLE,
         macEngine         STRING,

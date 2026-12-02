@@ -40,6 +40,10 @@ public struct VerdictRecord: Codable, Equatable, Sendable {
     /// come after the verdict, from a later tagging pass. Nil until then, and from an
     /// iPhone that predates them.
     public var tags: [String]?
+    /// What a Mac asked of the verdict because of something it knows about the
+    /// notification (`VerdictRecordSchema.macCap`), or the iPhone's answer that it
+    /// won't (`macCapDeclined`). Nil when no Mac has asked.
+    public var macCap: String?
 
     public init(
         fingerprint: String,
@@ -58,10 +62,12 @@ public struct VerdictRecord: Codable, Equatable, Sendable {
         sender: String? = nil,
         recipients: String? = nil,
         engine: String? = nil,
-        tags: [String]? = nil
+        tags: [String]? = nil,
+        macCap: String? = nil
     ) {
         self.engine = engine
         self.tags = tags
+        self.macCap = macCap
         self.subtitle = subtitle
         self.sender = sender
         self.recipients = recipients
@@ -143,4 +149,16 @@ public enum VerdictRecordSchema {
     public static let macConfidence = "macConfidence"
     public static let macInterest = "macInterest"
     public static let macReason = "macReason"
+    /// Set by a Mac on the iPhone's verdict, with `actionAt`, when something the Mac
+    /// knows about the notification means a model's Important can't stand: the iPhone
+    /// lowers its own answer to Neutral and withdraws its alert. Not the person's
+    /// correction (`requestedCategory`), so nothing is learned from it. The value says
+    /// what the Mac knows.
+    public static let macCap = "macCap"
+    /// Bulk mail from a sender new to the person, as the mail app on the Mac marks it.
+    public static let macCapBulkMail = "bulkNewSender"
+    /// The iPhone's answer in the same field when its Important stands, for a reason
+    /// only it knows, such as something the person is expecting: the Macs stop
+    /// holding the verdict down, and don't ask again.
+    public static let macCapDeclined = "declined"
 }

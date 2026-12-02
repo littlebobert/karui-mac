@@ -18,6 +18,9 @@ struct HarvestedLink: Sendable {
     /// The Notification Center record it came from; its disappearance also means
     /// read. Nil for a link made from the iPhone's verdict.
     let notificationID: Int64?
+    /// An email its app marks as bulk mail from a sender new to the person, which a
+    /// model's word doesn't make Important (`BulkMailCap`). Nil when the app doesn't say.
+    var isBulkFromNewSender: Bool? = nil
 }
 
 /// Turns one app's notification into the link that opens it on the iPhone, from

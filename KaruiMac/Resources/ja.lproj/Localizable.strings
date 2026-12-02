@@ -182,6 +182,7 @@
 "Reminder for your event “%@”." = "予定「%@」のリマインダーです。";
 "From a quiet app; only VIPs, codes, and urgent messages alert you." = "静かなアプリからの通知です。VIP・認証コード・緊急のメッセージだけが通知されます。";
 "Addressed to %@, not you." = "%@宛てで、あなた宛てではありません。";
+"Bulk mail from a new sender." = "新しい送信者からの一斉送信メールです。";
 "Similar to a notification from %1$@ you marked %2$@ on %3$@." = "%3$@に%2$@にした%1$@の通知に似ています。";
 "You marked the last %1$lld notifications from %2$@ as less important." = "%2$@からの直近%1$lld件の通知の重要度を下げたためです。";
 "%lld phone number" = "電話番号%lld件";

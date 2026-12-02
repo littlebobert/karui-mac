@@ -638,7 +638,7 @@ private struct NotificationContent: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(item.app).foregroundStyle(.secondary)
-                    VerdictBadge(verdict: item.verdict, chosen: item.chosenCategory, mac: item.macVerdict, isWaiting: item.isWaitingForVerdict, font: .body)
+                    VerdictBadge(verdict: item.verdict, chosen: item.chosenCategory ?? item.shownCap, mac: item.macVerdict, isWaiting: item.isWaitingForVerdict, font: .body)
                     Spacer()
                     Text(item.deliveredAt, format: .dateTime.month(.abbreviated).day().hour().minute())
                         .foregroundStyle(.secondary)
@@ -664,7 +664,7 @@ private struct NotificationContent: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 }
-                if let reason = item.verdict?.reason ?? item.macVerdict?.reason, !reason.isEmpty {
+                if let reason = item.reason, !reason.isEmpty {
                     Divider()
                     Text(reason).foregroundStyle(.secondary)
                 }
@@ -873,7 +873,7 @@ private struct ItemsList: View {
                         // Movable like the others; its width stays fixed.
                         .customizationID("unread")
                         TableColumn(L10n.string("Category"), value: \.categoryRank) { item in
-                            VerdictBadge(verdict: item.verdict, chosen: item.chosenCategory, mac: item.macVerdict, isWaiting: item.isWaitingForVerdict, font: .body)
+                            VerdictBadge(verdict: item.verdict, chosen: item.chosenCategory ?? item.shownCap, mac: item.macVerdict, isWaiting: item.isWaitingForVerdict, font: .body)
                         }
                         .width(min: 76, ideal: 96, max: 150)
                         .customizationID("category")
@@ -1000,7 +1000,7 @@ private struct InboxRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     AppNameLink(app: item.app).font(.caption)
-                    VerdictBadge(verdict: item.verdict, chosen: item.chosenCategory, mac: item.macVerdict, isWaiting: item.isWaitingForVerdict)
+                    VerdictBadge(verdict: item.verdict, chosen: item.chosenCategory ?? item.shownCap, mac: item.macVerdict, isWaiting: item.isWaitingForVerdict)
                 }
                 if let title = item.listed(item.shownTitle, hidingEmoji: hidingEmoji), !title.isEmpty {
                     Text(title).fontWeight(.semibold)
@@ -1011,7 +1011,7 @@ private struct InboxRow: View {
                 if let body = item.listed(item.shownBody, hidingEmoji: hidingEmoji), !body.isEmpty {
                     Text(body).foregroundStyle(.secondary).lineLimit(2)
                 }
-                if let reason = item.verdict?.reason ?? item.macVerdict?.reason, !reason.isEmpty {
+                if let reason = item.reason, !reason.isEmpty {
                     Text(reason).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
                 if item.readAt != nil {

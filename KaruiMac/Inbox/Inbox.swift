@@ -33,6 +33,13 @@ final class Inbox {
         /// Sorted on this Mac as it arrived (`MacSorter`), shown until the iPhone's
         /// verdict arrives.
         var macVerdict: MacVerdict?
+        /// Its app marks it as bulk mail from a sender new to the person (Spark's
+        /// unsubscribe header and new-sender mark, `SparkHarvester`).
+        var isBulkFromNewSender = false
+        /// The category this Mac holds the iPhone's Important down to, because of that
+        /// mark (`BulkMailCap`). The iPhone is told, and lowers its own; until it has,
+        /// and with an iPhone too old to, this is what shows here.
+        var cappedCategory: String?
         /// Translated on this Mac, in a language the person doesn't read (`MacTranslator`).
         var translation: NotificationTranslation?
 
@@ -46,7 +53,17 @@ final class Inbox {
             self.deliveredAt = deliveredAt
         }
 
-        var category: String? { chosenCategory ?? verdict?.category ?? macVerdict?.category }
+        var category: String? { chosenCategory ?? shownCap ?? verdict?.category ?? macVerdict?.category }
+        /// The cap, while it has something to hold down: the iPhone's Important, which
+        /// this Mac or another asked it to lower. Once the iPhone's verdict is anything
+        /// else, or the iPhone has said its Important stands, that verdict shows.
+        var shownCap: String? {
+            guard let verdict, verdict.category == "notifyNow", verdict.macCap != VerdictRecordSchema.macCapDeclined else { return nil }
+            return cappedCategory ?? (verdict.macCap == VerdictRecordSchema.macCapBulkMail ? "summary" : nil)
+        }
+        /// Karui's reason as shown: the cap's while it shows, else the iPhone's, else
+        /// this Mac's own.
+        var reason: String? { shownCap != nil ? BulkMailCap.reason() : verdict?.reason ?? macVerdict?.reason }
         /// The category as a column sorts it: Important, Neutral, Spam, then none.
         var categoryRank: Int { Inbox.categories.firstIndex(of: category ?? "") ?? Inbox.categories.count }
         /// What's shown: the translation when there is one. Names and channels stay as
@@ -68,6 +85,8 @@ final class Inbox {
         /// Not yet sorted anywhere, it's unread.
         var isUnread: Bool {
             guard readAt == nil else { return false }
+            // Held down to Neutral here, it doesn't wait for the person.
+            if shownCap != nil, chosenCategory == nil { return false }
             if let verdict { return verdict.isUnread }
             return category.map { $0 == "notifyNow" } ?? true
         }
@@ -153,7 +172,7 @@ final class Inbox {
         /// As the iPhone's search: the notification, who sent it and to whom, and
         /// Karui's reason and search tags.
         func matches(_ search: String) -> Bool {
-            let fields = [app, title, subtitle, body, senderName, recipients, verdict?.reason,
+            let fields = [app, title, subtitle, body, senderName, recipients, reason,
                           translation?.title, translation?.subtitle, translation?.body] + (verdict?.tags ?? [])
             let haystack = fields.compactMap { $0 }.joined(separator: "\n")
             return haystack.localizedCaseInsensitiveContains(search)
@@ -995,6 +1014,26 @@ final class Inbox {
     func setMacVerdict(_ verdict: MacVerdict, id: String) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
         items[index].macVerdict = verdict
+        persist([id])
+    }
+
+    /// Marks the email as bulk mail from a new sender: the notification it was found
+    /// for, and every item of its fingerprint. Returns the items newly marked.
+    @discardableResult
+    func markBulkFromNewSender(fingerprint: String, notificationID: String? = nil) -> [String] {
+        var marked = Set<String>()
+        for index in items.indices
+        where !items[index].isBulkFromNewSender && (items[index].fingerprint == fingerprint || items[index].id == notificationID) {
+            items[index].isBulkFromNewSender = true
+            marked.insert(items[index].id)
+        }
+        persist(marked)
+        return Array(marked)
+    }
+
+    func setCappedCategory(_ category: String?, id: String) {
+        guard let index = items.firstIndex(where: { $0.id == id }), items[index].cappedCategory != category else { return }
+        items[index].cappedCategory = category
         persist([id])
     }
 

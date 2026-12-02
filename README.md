@@ -35,7 +35,7 @@ Requires Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 Only what it needs to build a link, and only for the apps it knows:
 
 - Notification Center's database, for notifications from Messages, Spark, and Slack. Other apps' notifications are never decoded.
-- Spark's mail database, to find the email a notification is about. From the account's settings it reads the address and nothing else.
+- Spark's mail database, to find the email a notification is about, and two of Spark's own marks on it: whether it carries an unsubscribe header, and whether its sender is new to the person. Not the email's text. From the account's settings it reads the address and nothing else.
 - Slack's notification log and saved workspace list, for the channel and the workspace's address.
 - Messages' database, for who is in the conversation.
 
@@ -69,6 +69,12 @@ The Mac asks only while verdicts from the iPhone are arriving, since without the
 ### Read on the Mac
 
 Once an item is read on the Mac, the iPhone's alert about it goes away. The app notices the read in the app's own data (Spark's `unseen`, Slack's read marker in its log, Messages' `is_read`), or the notification leaving Notification Center, and sets `readAt` on the link's record, which the iPhone subscribes to.
+
+### Bulk mail from a new sender
+
+An email that Spark marks with both an unsubscribe header and a sender new to the person is never Important on a model's word (`BulkMailCap`): a mass mailing written like a personal note reads as a person writing, in the few lines a notification carries. The unsubscribe header alone isn't enough, since services' "someone messaged you" emails carry it too.
+
+The Mac lowers its own verdict to Neutral. When the iPhone's verdict is a model's Important, the Mac shows Neutral and sets `macCap` on the `Verdict` record, with `actionAt`, as it does for a read; the iPhone lowers its own verdict and withdraws its alert. Rules, VIPs, urgent terms, something the person is expecting, people the person has written to, and the person's own correction all stand. When the iPhone's Important stands for a reason only it knows, it answers `declined` in the same field, and the Mac shows the iPhone's verdict again. The field holds one fixed word and nothing from the email.
 
 ### People the person writes to
 

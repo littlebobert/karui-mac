@@ -22,6 +22,9 @@ struct SparkHarvester: NotificationHarvester {
         /// near, whenever this Mac's came.
         let receivedAt: Date
         let primaryKey: Int64?
+        /// Whether Spark marks it as bulk mail from a sender new to the person
+        /// (`bulkFromNewSender`); nil when Spark's database doesn't say.
+        var isBulkFromNewSender: Bool?
     }
 
     func harvest(_ record: NotificationRecord) async -> HarvestedLink? {
@@ -34,7 +37,8 @@ struct SparkHarvester: NotificationHarvester {
         return HarvestedLink(
             link: record.deepLink(as: .spark, url: email.url, opensExactContent: true, deliveredAt: email.receivedAt),
             readProbe: email.primaryKey.map { .spark(messagePrimaryKey: $0) },
-            notificationID: record.id
+            notificationID: record.id,
+            isBulkFromNewSender: email.isBulkFromNewSender
         )
     }
 
@@ -49,7 +53,8 @@ struct SparkHarvester: NotificationHarvester {
                 opensExactContent: true, deliveredAt: email.receivedAt
             ),
             readProbe: email.primaryKey.map { .spark(messagePrimaryKey: $0) },
-            notificationID: nil
+            notificationID: nil,
+            isBulkFromNewSender: email.isBulkFromNewSender
         )
     }
 
@@ -77,11 +82,29 @@ struct SparkHarvester: NotificationHarvester {
                 SafeDiagnosticLog.shared.record("spark: matched an email but couldn't build its link")
                 return nil
             }
-            return Email(url: url, receivedAt: Date(timeIntervalSince1970: received), primaryKey: row[3].integer)
+            return Email(
+                url: url, receivedAt: Date(timeIntervalSince1970: received), primaryKey: row[3].integer,
+                isBulkFromNewSender: row[3].integer.flatMap { Self.bulkFromNewSender(primaryKey: $0, in: database) }
+            )
         } catch {
             SafeDiagnosticLog.shared.record("spark: database read failed: \(error)")
             return nil
         }
+    }
+
+    /// Whether an email is bulk mail from a sender new to the person: it carries an
+    /// unsubscribe header, and Spark's Gatekeeper hasn't accepted its sender (the mark
+    /// is stamped as the email arrives). Together the two never marked an email
+    /// Justin graded Important (`BulkMailCap`); the header alone marks the "someone
+    /// messaged you" emails LinkedIn and Reddit send.
+    ///
+    /// Asked apart from the email's own lookup: these columns aren't needed for the
+    /// link, so a Spark that renames them costs only this answer.
+    static func bulkFromNewSender(primaryKey: Int64, in database: SQLiteDatabase) -> Bool? {
+        guard let row = try? database.rows(
+            "select listUnsubscribeURL, hasNewSender from messages where pk = ?1", [.integer(primaryKey)]
+        ).first else { return nil }
+        return row[0].text?.isEmpty == false && row[1].integer == 1
     }
 
     /// Spark clears `unseen` once the email is opened, on any device.

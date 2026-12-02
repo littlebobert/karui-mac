@@ -18,6 +18,7 @@
 		12AE2ADF169EEC27C715B492 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFB92E764E41E683274F5389 /* AppDelegate.swift */; };
 		12D8F0DC431BCF9639C2C9B3 /* SortRequestDuplicateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73B8142E2F0F2B2BE520A367 /* SortRequestDuplicateTests.swift */; };
 		133F9D8A73E4F90FCA00D6D1 /* AppLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04C7D2944D42D6C87AC633F7 /* AppLauncher.swift */; };
+		2203BD5E426CE758331C2D7E /* MacBulkMail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15D949E500EB6687C3AC4BFC /* MacBulkMail.swift */; };
 		23020A8966F305767CA6C564 /* DemoMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23A1E5BDB996F7E881DA0021 /* DemoMode.swift */; };
 		23AECE4A05A3D44584BEE2D3 /* GradingSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EB31EDB83CEFAEFEA31A984 /* GradingSession.swift */; };
 		256F450297662965424AE8A3 /* CompanionPresence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CDCA27785FCD626FF554343 /* CompanionPresence.swift */; };
@@ -28,6 +29,7 @@
 		351CCFEAAFC9F7E04A808ADE /* KaruiMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61B11DFC924A31F1D18275E7 /* KaruiMacApp.swift */; };
 		3AB0460E7B8E363EE8473FEC /* InstalledAppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4E4F4AD73C858B7F477B797 /* InstalledAppTests.swift */; };
 		41DDECE3C0F720A32A5B6505 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C424AFD49EBE5C89997B8D7C /* Assets.xcassets */; };
+		4203F50404A07C2E37E2F0DC /* BulkMailTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D7080A0C5A607661FAD0580 /* BulkMailTests.swift */; };
 		4289776CB4A0587BFD13136C /* InboxWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54FF85BE43728EC33D14AF15 /* InboxWindowController.swift */; };
 		450373E70A90D9E47C01B39A /* FullDiskAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAA22D646B0B0086568E6C34 /* FullDiskAccess.swift */; };
 		48BC8B8FE8B3454F291F732C /* InboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59EF49CEA27DDE8349D1BB63 /* InboxView.swift */; };
@@ -127,6 +129,7 @@
 		06DF904D4FAEA78D661169BC /* SparkHarvestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SparkHarvestTests.swift; sourceTree = "<group>"; };
 		0B249067A3ED93F34E42B336 /* MacPresenceReporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPresenceReporter.swift; sourceTree = "<group>"; };
 		1234CDFEE07EA21BAA319888 /* SparkLinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SparkLinkTests.swift; sourceTree = "<group>"; };
+		15D949E500EB6687C3AC4BFC /* MacBulkMail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacBulkMail.swift; sourceTree = "<group>"; };
 		17304FF1E3D049F3C656DA86 /* CorrespondentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CorrespondentTests.swift; sourceTree = "<group>"; };
 		18C03C189FC251D0F185F180 /* KaruiMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KaruiMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1A3066717246024A3B01600D /* GradingInboxTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GradingInboxTests.swift; sourceTree = "<group>"; };
@@ -178,6 +181,7 @@
 		9789D39272AA5E1B1CC4C22B /* MessagesHarvester.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessagesHarvester.swift; sourceTree = "<group>"; };
 		9966F4E11291692A58B1798A /* MacOnDeviceSortTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacOnDeviceSortTests.swift; sourceTree = "<group>"; };
 		9CFB36CD2B11F8A926E51089 /* MacKaruiCloud.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacKaruiCloud.swift; sourceTree = "<group>"; };
+		9D7080A0C5A607661FAD0580 /* BulkMailTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BulkMailTests.swift; sourceTree = "<group>"; };
 		9EB31EDB83CEFAEFEA31A984 /* GradingSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GradingSession.swift; sourceTree = "<group>"; };
 		9FBC7F39D73658B323FE3E33 /* AutoUpdateService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoUpdateService.swift; sourceTree = "<group>"; };
 		A084182F88496A184687D07E /* LooseMatchReadTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LooseMatchReadTests.swift; sourceTree = "<group>"; };
@@ -237,6 +241,7 @@
 		02C21CE0C51221B7CBBF9BF0 /* KaruiMacTests */ = {
 			isa = PBXGroup;
 			children = (
+				9D7080A0C5A607661FAD0580 /* BulkMailTests.swift */,
 				17304FF1E3D049F3C656DA86 /* CorrespondentTests.swift */,
 				1A3066717246024A3B01600D /* GradingInboxTests.swift */,
 				D93392F8F852EAF234D01396 /* GradingSessionTests.swift */,
@@ -317,6 +322,7 @@
 		78B776C6E403EA0088925B33 /* Sorting */ = {
 			isa = PBXGroup;
 			children = (
+				15D949E500EB6687C3AC4BFC /* MacBulkMail.swift */,
 				E1B99E4E023172A85221E4E2 /* MacFocusFiles.swift */,
 				A8B537E522479859BEF6FA8A /* MacFocusFilter.swift */,
 				9CFB36CD2B11F8A926E51089 /* MacKaruiCloud.swift */,
@@ -587,6 +593,7 @@
 				D5D5164D472F70C79643EE6A /* Localization.swift in Sources */,
 				CE9B510965CA78D9CD0F8D89 /* LoginItem.swift in Sources */,
 				BDBAFEDDEDA7A80FE70A3F05 /* MacBanners.swift in Sources */,
+				2203BD5E426CE758331C2D7E /* MacBulkMail.swift in Sources */,
 				DD6651A78243906EC65C2643 /* MacFocusFiles.swift in Sources */,
 				8174F7EBE9A121A997354D3F /* MacFocusFilter.swift in Sources */,
 				0677EA3561193DDF916A4A39 /* MacKaruiCloud.swift in Sources */,
@@ -623,6 +630,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4203F50404A07C2E37E2F0DC /* BulkMailTests.swift in Sources */,
 				81CB8D99097C43010B9E2FC2 /* CorrespondentTests.swift in Sources */,
 				E4E619C8AAC03D14FAF3E999 /* GradingInboxTests.swift in Sources */,
 				84A5B0E3D233505DA98331E4 /* GradingSessionTests.swift in Sources */,

@@ -37,6 +37,47 @@ final class SparkHarvestTests: XCTestCase {
         return SparkHarvester(databaseURL: url)
     }
 
+    /// Adds the two columns Spark keeps its bulk-mail marks in, and sets them for one email.
+    private func mark(_ harvester: SparkHarvester, email primaryKey: Int, unsubscribe: String?, isNewSender: Bool) {
+        var database: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(harvester.databaseURL.path, &database), SQLITE_OK)
+        defer { sqlite3_close(database) }
+        // Fails once the columns are there, which is fine.
+        sqlite3_exec(database, "alter table messages add column listUnsubscribeURL text; alter table messages add column hasNewSender integer default 0;", nil, nil, nil)
+        let link = unsubscribe.map { "'\($0)'" } ?? "null"
+        XCTAssertEqual(
+            sqlite3_exec(database, "update messages set listUnsubscribeURL = \(link), hasNewSender = \(isNewSender ? 1 : 0) where pk = \(primaryKey);", nil, nil, nil),
+            SQLITE_OK
+        )
+    }
+
+    /// Bulk mail from a new sender carries both of Spark's marks. The unsubscribe
+    /// header alone is also on the "someone messaged you" emails services send, and a
+    /// new sender alone may be a person writing for the first time.
+    func testBulkMailFromANewSenderCarriesBothMarks() throws {
+        let harvester = try spark([("Join us", -60), ("Sam just messaged you", -50), ("Hello from Sam", -40), ("Re: Lunch", -30)])
+        mark(harvester, email: 1, unsubscribe: "https://example.com/unsubscribe", isNewSender: true)
+        mark(harvester, email: 2, unsubscribe: "https://example.com/unsubscribe", isNewSender: false)
+        mark(harvester, email: 3, unsubscribe: nil, isNewSender: true)
+        mark(harvester, email: 4, unsubscribe: "", isNewSender: false)
+        XCTAssertEqual(harvester.email(subject: "Join us", near: now)?.isBulkFromNewSender, true)
+        XCTAssertEqual(harvester.email(subject: "Sam just messaged you", near: now)?.isBulkFromNewSender, false)
+        XCTAssertEqual(harvester.email(subject: "Hello from Sam", near: now)?.isBulkFromNewSender, false)
+        XCTAssertEqual(harvester.email(subject: "Re: Lunch", near: now)?.isBulkFromNewSender, false)
+        XCTAssertEqual(harvester.harvest(fingerprint: "abc", subject: "Join us", near: now)?.isBulkFromNewSender, true)
+    }
+
+    /// A Spark whose database has no such columns says nothing about bulk mail, and
+    /// its emails are still found and linked.
+    func testASparkWithoutTheMarksStillLinks() throws {
+        let harvester = try spark([("Join us", -60)])
+        let email = try XCTUnwrap(harvester.email(subject: "Join us", near: now))
+        XCTAssertNil(email.isBulkFromNewSender)
+        let harvested = try XCTUnwrap(harvester.harvest(fingerprint: "abc", subject: "Join us", near: now))
+        XCTAssertNil(harvested.isBulkFromNewSender)
+        XCTAssertTrue(harvested.link.url.absoluteString.hasPrefix("readdle-spark://bl="))
+    }
+
     /// An email Spark announced late, after the Mac woke, is still found, and its
     /// link is dated when it arrived, which is when the iPhone notified.
     func testALateNotificationFindsItsEmailDatedWhenItArrived() throws {

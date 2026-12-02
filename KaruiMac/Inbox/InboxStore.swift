@@ -31,10 +31,16 @@ final class InboxEntry {
     var verdictEngine: String?
     /// The iPhone's search tags, a tag to a line.
     var verdictTags: String?
+    /// What a Mac asked of the iPhone's verdict, or the iPhone's refusal (`VerdictRecord.macCap`).
+    var verdictMacCap: String?
     /// The Mac's own verdict (`MacVerdict`), as JSON.
     var macVerdictData: Data?
     /// Its translation on this Mac (`NotificationTranslation`), as JSON.
     var translationData: Data?
+    /// Bulk mail from a new sender, as its app marks it; nil in stores from before.
+    var bulkFromNewSender: Bool?
+    /// What this Mac holds the iPhone's Important down to (`Inbox.Item.cappedCategory`).
+    var cappedCategory: String?
 
     init(item: Inbox.Item) {
         id = item.id
@@ -59,8 +65,11 @@ final class InboxEntry {
         verdictBody = item.verdict?.body
         verdictEngine = item.verdict?.engine
         verdictTags = item.verdict?.tags.map(VerdictRecordSchema.tagsValue)
+        verdictMacCap = item.verdict?.macCap
         macVerdictData = item.macVerdict.flatMap { try? JSONEncoder().encode($0) }
         translationData = item.translation.flatMap { try? JSONEncoder().encode($0) }
+        bulkFromNewSender = item.isBulkFromNewSender ? true : nil
+        cappedCategory = item.cappedCategory
     }
 
     func update(from item: Inbox.Item) {
@@ -80,8 +89,11 @@ final class InboxEntry {
         verdictBody = item.verdict?.body
         verdictEngine = item.verdict?.engine
         verdictTags = item.verdict?.tags.map(VerdictRecordSchema.tagsValue)
+        verdictMacCap = item.verdict?.macCap
         macVerdictData = item.macVerdict.flatMap { try? JSONEncoder().encode($0) }
         translationData = item.translation.flatMap { try? JSONEncoder().encode($0) }
+        bulkFromNewSender = item.isBulkFromNewSender ? true : nil
+        cappedCategory = item.cappedCategory
     }
 
     var item: Inbox.Item {
@@ -101,12 +113,15 @@ final class InboxEntry {
         item.chosenCategory = chosenCategory
         item.macVerdict = macVerdictData.flatMap { try? JSONDecoder().decode(MacVerdict.self, from: $0) }
         item.translation = translationData.flatMap { try? JSONDecoder().decode(NotificationTranslation.self, from: $0) }
+        item.isBulkFromNewSender = bulkFromNewSender ?? false
+        item.cappedCategory = cappedCategory
         if let verdictCategory, let verdictTriagedAt {
             item.verdict = VerdictRecord(
                 fingerprint: fingerprint, app: app, category: verdictCategory, interest: verdictInterest,
                 reason: verdictReason ?? "", triagedAt: verdictTriagedAt, isUnread: verdictIsUnread,
                 title: verdictTitle, body: verdictBody, readAt: readAt, subtitle: subtitle, sender: senderName, recipients: recipients, engine: verdictEngine,
-                tags: VerdictRecordSchema.tags(from: verdictTags)
+                tags: VerdictRecordSchema.tags(from: verdictTags),
+                macCap: verdictMacCap
             )
         }
         return item
