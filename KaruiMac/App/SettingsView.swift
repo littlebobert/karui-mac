@@ -138,7 +138,11 @@ struct SettingsView: View {
             }
             if coordinator.sortingSettings.karuiCloudInvite != nil {
                 Section(L10n.string("Karui Cloud")) {
-                    Text(L10n.string("Karui Cloud Sorting is on in Karui on your iPhone, so this Mac uses it too: OpenAI’s decision model chooses the category of what Apple’s on-device model sorted here, with the same prompt your iPhone sends. When it doesn’t answer, Private Cloud Sorting is used as before. Turn it off in Karui on your iPhone."))
+                    // Which model, and how it gets there, is the iPhone's choice: the
+                    // private route, unless its settings came from an older Karui.
+                    Text(coordinator.sortingSettings.policy?.karuiCloudRoute == .private
+                        ? L10n.string("Karui Cloud Sorting is on in Karui on your iPhone, so this Mac uses it too: an open model in a hardware enclave chooses the category of what Apple’s on-device model sorted here, with the same prompt your iPhone sends, encrypted on this Mac so that only the enclave can read it. When it doesn’t answer, Private Cloud Sorting is used as before. Turn it off in Karui on your iPhone.")
+                        : L10n.string("Karui Cloud Sorting is on in Karui on your iPhone, so this Mac uses it too: OpenAI’s decision model chooses the category of what Apple’s on-device model sorted here, with the same prompt your iPhone sends. When it doesn’t answer, Private Cloud Sorting is used as before. Turn it off in Karui on your iPhone."))
                         .foregroundStyle(.secondary)
                 }
             }

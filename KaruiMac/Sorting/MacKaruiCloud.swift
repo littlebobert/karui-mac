@@ -5,14 +5,16 @@ import KaruiSorting
 /// Karui Cloud Sorting on the Mac: while it's on in Karui on the iPhone, the iPhone
 /// sends its invite with its sorting settings, and this Mac asks Karui's backend
 /// (github.com/littlebobert/karui-backend) about what a model sorts, as the iPhone
-/// does (`KaruiCloud` in the iPhone app): OpenAI's decision model chooses the
-/// category, with the same prompt as Private Cloud Compute. Answered, the Shortcut
-/// isn't run; unanswered, the on-device answer stands.
+/// does (`KaruiCloud` in the iPhone app): a decision model chooses the category,
+/// with the same prompt as Private Cloud Compute. Answered, the Shortcut isn't run;
+/// unanswered, the on-device answer stands.
 ///
-/// With the iPhone's policy on the private route (`KaruiCloudRoute.private`, a
-/// developer setting there), this Mac goes that way too and never the standard one:
-/// the request is sealed here to a decision model inside an enclave this Mac has
-/// verified, and the backend passes it along unread (`PrivateCloudClient`).
+/// The route is the iPhone's policy's. On the private route (`KaruiCloudRoute.private`,
+/// which the iPhone moved everyone to), this Mac goes that way and never the standard
+/// one: the request is sealed here to an open decision model inside an enclave this
+/// Mac has verified, and the backend passes it along unread (`PrivateCloudClient`).
+/// With no route in the policy, from an older Karui on the iPhone, it goes the
+/// standard way: the backend sends it to OpenAI's decision model.
 enum MacKaruiCloud {
     static let baseURL = URL(string: "https://karui-backend.vercel.app")!
     /// More than the iPhone's 4 s: nothing here waits on a Shortcut's time budget.

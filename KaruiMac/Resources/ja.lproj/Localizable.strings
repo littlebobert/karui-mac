@@ -234,6 +234,7 @@
 "Karui Cloud" = "Karui Cloud";
 "Karui Cloud: %d%% likely %@." = "Karui Cloud：%2$@の可能性%1$d%%。";
 "Karui Cloud Sorting is on in Karui on your iPhone, so this Mac uses it too: OpenAI’s decision model chooses the category of what Apple’s on-device model sorted here, with the same prompt your iPhone sends. When it doesn’t answer, Private Cloud Sorting is used as before. Turn it off in Karui on your iPhone." = "iPhoneのKaruiでKarui Cloud分類がオンになっているため、このMacでも使われます。Appleのオンデバイスモデルがここで仕分けた通知のカテゴリを、iPhoneと同じ内容でOpenAIの判定用モデルが決めます。応答がないときは、これまでどおりPrivate Cloud分類が使われます。オフにするにはiPhoneのKaruiで設定してください。";
+"Karui Cloud Sorting is on in Karui on your iPhone, so this Mac uses it too: an open model in a hardware enclave chooses the category of what Apple’s on-device model sorted here, with the same prompt your iPhone sends, encrypted on this Mac so that only the enclave can read it. When it doesn’t answer, Private Cloud Sorting is used as before. Turn it off in Karui on your iPhone." = "iPhoneのKaruiでKarui Cloud分類がオンになっているため、このMacでも使われます。Appleのオンデバイスモデルがここで仕分けた通知のカテゴリを、iPhoneと同じ内容で、ハードウェアエンクレーブで動くオープンモデルが決めます。内容はこのMacで暗号化され、エンクレーブだけが読めます。応答がないときは、これまでどおりPrivate Cloud分類が使われます。オフにするにはiPhoneのKaruiで設定してください。";
 "Translation" = "翻訳";
 "Translate notifications" = "通知を翻訳";
 "Hide Emoji" = "絵文字を隠す";

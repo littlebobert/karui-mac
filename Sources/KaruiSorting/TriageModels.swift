@@ -276,7 +276,9 @@ public enum KaruiCloudRoute: String, Codable, CaseIterable, Sendable {
     case standard
     /// Sealed on the device to a decision model inside an enclave the device has
     /// verified; Karui's server passes it along and can't read it (`PrivateDecision`).
-    /// A developer setting for now. With it on, nothing falls back to `standard`.
+    /// The iPhone moves everyone to it; the default here stays `standard`, so a
+    /// policy from an older Karui, which names no route, keeps meaning that. On it,
+    /// nothing falls back to `standard`.
     case `private`
 }
 
@@ -410,8 +412,8 @@ public enum ClassificationEngine: String, Codable, Sendable {
     case deterministicRules = "Transparent rules"
     /// Apple's larger model, asked by the Shortcut for a second opinion.
     case privateCloudCompute = "Private Cloud Compute"
-    /// Karui Cloud Sorting: OpenAI's decision model, through Karui's invite-only
-    /// backend, chose the category.
+    /// Karui Cloud Sorting: a decision model reached through Karui's backend chose
+    /// the category (`KaruiCloudRoute` says which one).
     case karuiCloud = "Karui Cloud"
     /// The person, fixing the category from History.
     case person = "Your correction"
