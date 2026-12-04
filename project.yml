@@ -67,6 +67,8 @@ targets:
       - package: KaruiLinkKit
       - package: KaruiLinkKit
         product: KaruiSorting
+      - package: KaruiLinkKit
+        product: KaruiPrivateCloud
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.justin.henry.karui.mac

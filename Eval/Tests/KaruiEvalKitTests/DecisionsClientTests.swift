@@ -29,4 +29,35 @@ final class DecisionsClientTests: XCTestCase {
         let question = (gateway["questions"] as? [[String: Any]])?.first
         XCTAssertEqual((question?["choices"] as? [[String: String]])?.map { $0["value"] }, ["Important", "Neutral", "Spam"])
     }
+
+    func testTinfoilServesItsOwnDecisionModels() {
+        let client = DecisionsClient(provider: .tinfoil)
+        XCTAssertEqual(client.model, "decision-medium")
+        XCTAssertEqual(client.via, "Tinfoil")
+        XCTAssertEqual(Backend.decisions(DecisionsClient(model: "decision-large", provider: .tinfoil)).cacheNamespace, "decisions:decision-large")
+    }
+
+    func testATinfoilChatReplyIsReadWithoutItsReasoning() {
+        let reply = Data(#"{"choices":[{"message":{"role":"assistant","reasoning_content":"thinking","content":"Category: Spam\nConfidence: 0.9\nReason: An ad."}}]}"#.utf8)
+        XCTAssertEqual(TinfoilClient.answer(from: reply), "Category: Spam\nConfidence: 0.9\nReason: An ad.")
+        XCTAssertNil(TinfoilClient.answer(from: Data(#"{"choices":[{"message":{"content":""}}]}"#.utf8)))
+        XCTAssertNil(TinfoilClient.body(model: "gpt-oss-120b", prompt: "p", effort: nil)["reasoning_effort"])
+        XCTAssertEqual(TinfoilClient.body(model: "gpt-oss-120b", prompt: "p", effort: "low")["reasoning_effort"] as? String, "low")
+        XCTAssertEqual(Backend.tinfoil(TinfoilClient(model: "gpt-oss-120b")).cacheNamespace, "tinfoil:gpt-oss-120b:default")
+    }
+
+    /// With a threshold the eval decides as Karui's private route does: Important
+    /// from that probability up, whatever the model's top answer.
+    func testAThresholdDecidesAsThePrivateRouteDoes() throws {
+        let reply = try JSONSerialization.data(withJSONObject: ["answers": [[
+            "type": "choice", "choice": "Neutral", "confidence": 0.62,
+            "probabilities": [["value": "Important", "probability": 0.37], ["value": "Neutral", "probability": 0.62], ["value": "Spam", "probability": 0.01]],
+        ]]])
+        XCTAssertEqual(DecisionsClient.answer(from: reply)?.split(separator: "\n").first, "Category: Neutral")
+        XCTAssertEqual(DecisionsClient.answer(from: reply, importantThreshold: 0.18)?.split(separator: "\n").first, "Category: Important")
+        XCTAssertEqual(DecisionsClient.answer(from: reply, importantThreshold: 0.5)?.split(separator: "\n").first, "Category: Neutral")
+        let client = DecisionsClient(model: "decision-large", provider: .tinfoil, importantThreshold: 0.18)
+        XCTAssertEqual(Backend.decisions(client).cacheNamespace, "decisions:decision-large:important-from-0.18")
+        XCTAssertEqual(Backend.decisions(DecisionsClient(model: "decision-large", provider: .tinfoil)).cacheNamespace, "decisions:decision-large")
+    }
 }

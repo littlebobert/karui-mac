@@ -270,6 +270,16 @@ public enum AddressedElsewhereCheck {
     }
 }
 
+/// Which way Karui Cloud sends a notification, while Karui Cloud is on.
+public enum KaruiCloudRoute: String, Codable, CaseIterable, Sendable {
+    /// Through Karui's server to the decision model it asks.
+    case standard
+    /// Sealed on the device to a decision model inside an enclave the device has
+    /// verified; Karui's server passes it along and can't read it (`PrivateDecision`).
+    /// A developer setting for now. With it on, nothing falls back to `standard`.
+    case `private`
+}
+
 /// When Second Opinion asks Private Cloud Compute.
 public enum SecondOpinionMode: String, Codable, CaseIterable, Sendable {
     /// Only when the on-device model couldn't sort the notification.
@@ -614,6 +624,9 @@ public struct TriagePolicy: Codable, Equatable, Sendable {
     public var secondOpinionEnabled: Bool
     /// When the Shortcut asks Private Cloud Compute, with Second Opinion on.
     public var secondOpinionMode = SecondOpinionMode.whenNeeded
+    /// The way Karui Cloud sends notifications. In the policy so Karui for Mac, which
+    /// gets the policy from the iPhone, always goes the same way the iPhone does.
+    public var karuiCloudRoute = KaruiCloudRoute.standard
     /// Off for setup's "Just keep unsent messages for now": with no Focus, the original
     /// notifications still arrive, so Karui saves and sorts them in History but never
     /// sends its own alerts, which would be duplicates.
@@ -1231,6 +1244,7 @@ public struct TriagePolicy: Codable, Equatable, Sendable {
         case autoReply
         case secondOpinionEnabled
         case secondOpinionMode
+        case karuiCloudRoute
         case filtersNotifications
         case deadlineRemindersEnabled
         case alertSavedContacts
@@ -1301,6 +1315,9 @@ public struct TriagePolicy: Codable, Equatable, Sendable {
         } else if try container.decodeIfPresent(Bool.self, forKey: .secondOpinionAlways) == true {
             secondOpinionMode = .first
         }
+        // Absent from every policy saved before it, and a route this build doesn't
+        // know is not one it can take.
+        karuiCloudRoute = (try? container.decodeIfPresent(KaruiCloudRoute.self, forKey: .karuiCloudRoute)) ?? .standard
         filtersNotifications = try container.decodeIfPresent(Bool.self, forKey: .filtersNotifications) ?? true
         deadlineRemindersEnabled = try container.decodeIfPresent(Bool.self, forKey: .deadlineRemindersEnabled) ?? false
         alertSavedContacts = try container.decodeIfPresent(Bool.self, forKey: .alertSavedContacts) ?? true
@@ -1349,6 +1366,8 @@ public struct TriagePolicy: Codable, Equatable, Sendable {
         try container.encode(autoReply, forKey: .autoReply)
         try container.encode(secondOpinionEnabled, forKey: .secondOpinionEnabled)
         try container.encode(secondOpinionMode, forKey: .secondOpinionMode)
+        // Only written when chosen, so everyone else's saved policy is as it was.
+        if karuiCloudRoute != .standard { try container.encode(karuiCloudRoute, forKey: .karuiCloudRoute) }
         try container.encode(filtersNotifications, forKey: .filtersNotifications)
         try container.encode(deadlineRemindersEnabled, forKey: .deadlineRemindersEnabled)
         try container.encode(alertSavedContacts, forKey: .alertSavedContacts)

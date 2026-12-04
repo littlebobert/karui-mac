@@ -78,6 +78,7 @@ final class SortingSettingsStore {
             SafeDiagnosticLog.shared.record("sorting settings: Karui Cloud \(invite != nil ? "on" : "off")")
         }
         karuiCloudInvite = invite
+        MacKaruiCloud.warmIfPrivate(policy: policy, invite: invite)
         // Its own check too: an iPhone too old to send it leaves it as it is.
         if let raw = record[SortingSettingsRecordSchema.hideEmoji] as? String,
            let mode = EmojiHiding.Mode(rawValue: raw) {

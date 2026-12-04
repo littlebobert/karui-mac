@@ -1,4 +1,5 @@
 import Foundation
+import KaruiPrivateCloud
 import KaruiSorting
 
 /// Karui Cloud Sorting on the Mac: while it's on in Karui on the iPhone, the iPhone
@@ -7,6 +8,11 @@ import KaruiSorting
 /// does (`KaruiCloud` in the iPhone app): OpenAI's decision model chooses the
 /// category, with the same prompt as Private Cloud Compute. Answered, the Shortcut
 /// isn't run; unanswered, the on-device answer stands.
+///
+/// With the iPhone's policy on the private route (`KaruiCloudRoute.private`, a
+/// developer setting there), this Mac goes that way too and never the standard one:
+/// the request is sealed here to a decision model inside an enclave this Mac has
+/// verified, and the backend passes it along unread (`PrivateCloudClient`).
 enum MacKaruiCloud {
     static let baseURL = URL(string: "https://karui-backend.vercel.app")!
     /// More than the iPhone's 4 s: nothing here waits on a Shortcut's time budget.
@@ -64,12 +70,34 @@ enum MacKaruiCloud {
         }
     }
 
+    /// The private route's outcome as this Mac treats it. The Mac has no token of its
+    /// own to renew and keeps no count: a limit or a refused credential is no answer,
+    /// as on the standard route.
+    static func outcome(from outcome: PrivateDecision.Outcome) -> Outcome {
+        switch outcome {
+        case .decided(let category, let probability, let seconds):
+            .decided(Decision(category: category, probability: probability), seconds: seconds)
+        case .refused: .refused
+        case .limited: .failed("today's limit reached")
+        case .turnedAway(let revoked): .failed(revoked ? "credential revoked" : "credential not accepted")
+        case .failed(let reason): .failed(reason)
+        }
+    }
+
+    /// Starts verifying the enclave when the private route is the one in use, so the
+    /// first notification doesn't wait for it.
+    static func warmIfPrivate(policy: TriagePolicy?, invite: String?) {
+        guard policy?.karuiCloudRoute == .private, invite != nil else { return }
+        PrivateCloudClient.shared.warm()
+    }
+
     /// The cloud's category over the on-device answer, as on the iPhone: the on-device
     /// reason and tags stay when the two agree; otherwise the reason says what the cloud
     /// decided. Then the same steps as any model answer on this Mac.
     static func result(
         applying decision: Decision,
         seconds: TimeInterval,
+        route: KaruiCloudRoute = .standard,
         to classifierResult: TriageResult,
         notification: NotificationInput,
         policy: TriagePolicy,
@@ -85,7 +113,9 @@ enum MacKaruiCloud {
                 ? classifierResult.reason
                 : KaruiLocalization.formatted("Karui Cloud: %d%% likely %@.", percent, decision.category.title()),
             engine: .karuiCloud,
-            engineDetail: "Sorted by Karui Cloud, asked by Karui for Mac.",
+            engineDetail: route == .private
+                ? "Sorted by Karui Cloud (private route), asked by Karui for Mac."
+                : "Sorted by Karui Cloud, asked by Karui for Mac.",
             interest: classifierResult.interest
         )
         if agrees {
@@ -107,21 +137,39 @@ enum MacKaruiCloud {
         classifierResult: TriageResult,
         policy: TriagePolicy,
         invite: String,
-        environment: SortingEnvironment
+        environment: SortingEnvironment,
+        standard: ((_ prompt: String, _ invite: String) async -> Outcome)? = nil,
+        private privately: ((_ prompt: String, _ invite: String) async -> PrivateDecision.Outcome)? = nil
     ) async -> TriageResult? {
         // What the on-device model found the person is expecting stands, like a rule's verdict.
         guard classifierResult.expectedItemID == nil,
               shouldAsk(about: classifierResult, notification: notification, policy: policy) else { return nil }
         let prompt = SecondOpinionPrompt.prompt(for: notification, policy: policy, correspondentMatch: environment.correspondentMatch)
-        switch await ask(prompt: prompt, invite: invite) {
+        // One route or the other, as the iPhone's policy says. The private route never
+        // falls back to the standard one: unanswered, the on-device answer stands.
+        let route = policy.karuiCloudRoute
+        // The two askers are only passed in by tests.
+        let outcome: Outcome
+        if route == .private {
+            let answer = if let privately { await privately(prompt, invite) } else {
+                await PrivateCloudClient.shared.ask(prompt: prompt, credential: invite, timeout: timeout)
+            }
+            outcome = Self.outcome(from: answer)
+        } else if let standard {
+            outcome = await standard(prompt, invite)
+        } else {
+            outcome = await ask(prompt: prompt, invite: invite)
+        }
+        let name = route == .private ? "karui cloud (private route)" : "karui cloud"
+        switch outcome {
         case .decided(let decision, let seconds):
-            SafeDiagnosticLog.shared.record("karui cloud: \(decision.category.rawValue) in \(String(format: "%.2f", seconds)) s")
-            return result(applying: decision, seconds: seconds, to: classifierResult, notification: notification, policy: policy, environment: environment)
+            SafeDiagnosticLog.shared.record("\(name): \(decision.category.rawValue) in \(String(format: "%.2f", seconds)) s")
+            return result(applying: decision, seconds: seconds, route: route, to: classifierResult, notification: notification, policy: policy, environment: environment)
         case .refused:
-            SafeDiagnosticLog.shared.record("karui cloud: declined; the on-device answer stands")
+            SafeDiagnosticLog.shared.record("\(name): declined; the on-device answer stands")
             return nil
         case .failed(let reason):
-            SafeDiagnosticLog.shared.record("karui cloud: no answer (\(reason)); the on-device answer stands")
+            SafeDiagnosticLog.shared.record("\(name): no answer (\(reason)); the on-device answer stands")
             return nil
         }
     }

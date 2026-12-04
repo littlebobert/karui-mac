@@ -21,17 +21,25 @@ Usage:
       --limit N           Only the first N items, to try a variant cheaply
       --dry-run           Count what would be asked, and ask nothing
       --delay SECONDS     Pause between calls (default 5 for PCC, 0 otherwise)
-      --parallel N        Ask up to N at once, for claude, openai, or decisions (default 1); no delay
+      --parallel N        Ask up to N at once, for claude, openai, decisions, or tinfoil (default 1); no delay
       --backend NAME      pcc (default), ollama, on-device, claude (with ANTHROPIC_API_KEY set),
                           openai (with OPENAI_API_KEY set), decisions (OpenAI's Decisions
                           API, through Vercel's AI Gateway with AI_GATEWAY_API_KEY set,
-                          otherwise OpenAI with OPENAI_API_KEY),
+                          otherwise OpenAI with OPENAI_API_KEY), tinfoil (an open-weight
+                          chat model in Tinfoil's enclaves, with TINFOIL_API_KEY set and
+                          --model), tinfoil-decisions (Tinfoil's decision models),
                           or external (with --model,
                           answers brought in by import-answers)
       --model NAME        The Ollama model, such as gemma4:12b-mlx; for claude, default claude-opus-5-5;
-                          for openai, default gpt-6.1-sol
+                          for openai, default gpt-6.1-sol; for tinfoil, such as gpt-oss-120b;
+                          for tinfoil-decisions, decision-small, decision-medium (default),
+                          or decision-large
+      --important-threshold P  For tinfoil-decisions: call Important from this probability
+                          up, as Karui's private route does (it uses 0.18); default: the
+                          model's top answer
       --effort LEVEL      For claude: low, medium (default), high, xhigh, or max; for openai,
-                          its reasoning effort (default medium)
+                          its reasoning effort (default medium); for tinfoil, the model's
+                          reasoning effort (default: the model's own)
       --shortcut NAME     For pcc; default “Karui Second Opinion”
       --settings FILE     The iPhone's sorting settings (default: Karui for Mac's copy)
       --locale ID         The iPhone's locale, for the reason's language (default: this Mac's)
@@ -143,10 +151,19 @@ func backend(_ arguments: Arguments) throws -> Backend {
         return .openAI(OpenAIClient(model: arguments.value("--model") ?? "gpt-6.1-sol", effort: arguments.value("--effort") ?? "medium"))
     case "decisions":
         return .decisions(DecisionsClient(model: arguments.value("--model")))
+    case "tinfoil":
+        guard let model = arguments.value("--model") else { throw EvalError("--backend tinfoil needs --model, such as gpt-oss-120b.") }
+        return .tinfoil(TinfoilClient(model: model, effort: arguments.value("--effort")))
+    case "tinfoil-decisions":
+        let threshold = try arguments.value("--important-threshold").map { text -> Double in
+            guard let value = Double(text), value > 0, value < 1 else { throw EvalError("--important-threshold takes a probability between 0 and 1, such as 0.18.") }
+            return value
+        }
+        return .decisions(DecisionsClient(model: arguments.value("--model"), provider: .tinfoil, importantThreshold: threshold))
     case "external":
         guard let name = arguments.value("--model") else { throw EvalError("--backend external needs --model, the name its answers were imported under.") }
         return .external(name)
-    case let other: throw EvalError("No backend called “\(other)”: pcc, ollama, on-device, claude, openai, decisions, or external.")
+    case let other: throw EvalError("No backend called “\(other)”: pcc, ollama, on-device, claude, openai, decisions, tinfoil, tinfoil-decisions, or external.")
     }
 }
 

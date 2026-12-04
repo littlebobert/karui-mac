@@ -63,4 +63,48 @@ final class MacKaruiCloudTests: XCTestCase {
         XCTAssertEqual(disagreeing.category, .notifyNow)
         XCTAssertTrue(disagreeing.reason.contains("82"), disagreeing.reason)
     }
+
+    /// The route is the iPhone's policy's. On the private route a failure leaves the
+    /// on-device answer: the notification never goes the standard way instead.
+    func testThePrivateRouteNeverFallsBackToTheStandardOne() async {
+        let onDevice = TriageResult(category: .summary, confidence: 0.7, reason: "A build notice.", engine: .onDeviceModel)
+        let asked = Asked()
+        var policy = TriagePolicy.standard
+
+        let standard = await MacKaruiCloud.sort(
+            notification, classifierResult: onDevice, policy: policy, invite: "k2.token", environment: .mac,
+            standard: { _, _ in await asked.note("standard"); return .decided(.init(category: .notifyNow, probability: 0.9), seconds: 0.2) },
+            private: { _, _ in await asked.note("private"); return .failed("unused") }
+        )
+        XCTAssertEqual(standard?.engineDetail, "Sorted by Karui Cloud, asked by Karui for Mac.")
+
+        policy.karuiCloudRoute = .private
+        let answered = await MacKaruiCloud.sort(
+            notification, classifierResult: onDevice, policy: policy, invite: "k2.token", environment: .mac,
+            standard: { _, _ in await asked.note("standard"); return .failed("unused") },
+            private: { prompt, invite in
+                await asked.note("private \(invite) \(prompt.contains("Notification:"))")
+                return .decided(.notifyNow, probability: 0.38, seconds: 0.4)
+            }
+        )
+        XCTAssertEqual(answered?.category, .notifyNow)
+        XCTAssertEqual(answered?.engine, .karuiCloud)
+        XCTAssertEqual(answered?.engineDetail, "Sorted by Karui Cloud (private route), asked by Karui for Mac.")
+
+        for failure in [PrivateDecision.Outcome.failed("timed out"), .limited(until: nil), .turnedAway(revoked: false), .refused] {
+            let unanswered = await MacKaruiCloud.sort(
+                notification, classifierResult: onDevice, policy: policy, invite: "k2.token", environment: .mac,
+                standard: { _, _ in await asked.note("standard"); return .decided(.init(category: .notifyNow, probability: 0.9), seconds: 0.2) },
+                private: { _, _ in await asked.note("private"); return failure }
+            )
+            XCTAssertNil(unanswered)
+        }
+        let all = await asked.all
+        XCTAssertEqual(all, ["standard", "private k2.token true", "private", "private", "private", "private"])
+    }
+}
+
+private actor Asked {
+    private(set) var all: [String] = []
+    func note(_ what: String) { all.append(what) }
 }

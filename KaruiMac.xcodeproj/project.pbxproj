@@ -21,6 +21,7 @@
 		2203BD5E426CE758331C2D7E /* MacBulkMail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15D949E500EB6687C3AC4BFC /* MacBulkMail.swift */; };
 		23020A8966F305767CA6C564 /* DemoMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23A1E5BDB996F7E881DA0021 /* DemoMode.swift */; };
 		23AECE4A05A3D44584BEE2D3 /* GradingSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EB31EDB83CEFAEFEA31A984 /* GradingSession.swift */; };
+		250E3BDA574DEBCE57C473F3 /* KaruiPrivateCloud in Frameworks */ = {isa = PBXBuildFile; productRef = AA99CD68618DC6AF54877B21 /* KaruiPrivateCloud */; };
 		256F450297662965424AE8A3 /* CompanionPresence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CDCA27785FCD626FF554343 /* CompanionPresence.swift */; };
 		26445B3E9165FAB91EBDFDBB /* KaruiLinkKit in Frameworks */ = {isa = PBXBuildFile; productRef = 1EEF910B98DBB071B7129E5A /* KaruiLinkKit */; };
 		29D7C805F698B12B4188AB8B /* DeepLinkSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A75765EC9DF2745AF8F9FD /* DeepLinkSync.swift */; };
@@ -232,6 +233,7 @@
 				5916F4769E5F40D48B463BFF /* Sparkle in Frameworks */,
 				26445B3E9165FAB91EBDFDBB /* KaruiLinkKit in Frameworks */,
 				9938A77BD4938C9D62BB75C0 /* KaruiSorting in Frameworks */,
+				250E3BDA574DEBCE57C473F3 /* KaruiPrivateCloud in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -477,6 +479,7 @@
 				782A9236982375E69B998D37 /* Sparkle */,
 				1EEF910B98DBB071B7129E5A /* KaruiLinkKit */,
 				5E676695F40FF501D04224D5 /* KaruiSorting */,
+				AA99CD68618DC6AF54877B21 /* KaruiPrivateCloud */,
 			);
 			productName = KaruiMac;
 			productReference = 18C03C189FC251D0F185F180 /* KaruiMac.app */;
@@ -957,6 +960,10 @@
 			isa = XCSwiftPackageProductDependency;
 			package = B6E31A8F769FF43048C33933 /* XCRemoteSwiftPackageReference "Sparkle" */;
 			productName = Sparkle;
+		};
+		AA99CD68618DC6AF54877B21 /* KaruiPrivateCloud */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = KaruiPrivateCloud;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

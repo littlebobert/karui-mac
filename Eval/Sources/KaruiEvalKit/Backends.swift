@@ -1,4 +1,5 @@
 import Foundation
+import KaruiSorting
 import FoundationModels
 
 /// Where a prompt is sent. Private Cloud Compute is the one that counts; the others
@@ -11,6 +12,7 @@ public enum Backend: Sendable {
     case claude(ClaudeClient)
     case openAI(OpenAIClient)
     case decisions(DecisionsClient)
+    case tinfoil(TinfoilClient)
     /// Answers from outside the tool, such as from Claude, brought in with
     /// `import-answers`; never asked from here.
     case external(String)
@@ -23,6 +25,7 @@ public enum Backend: Sendable {
         case .claude(let client): "Claude API \(client.model), effort \(client.effort)"
         case .openAI(let client): "OpenAI API \(client.model), effort \(client.effort)"
         case .decisions(let client): "Decisions API \(client.model) via \(client.via)"
+        case .tinfoil(let client): "Tinfoil \(client.model)" + (client.effort.map { ", effort \($0)" } ?? "")
         case .external(let name): name
         }
     }
@@ -35,6 +38,7 @@ public enum Backend: Sendable {
         case .claude(let client): client.model
         case .openAI(let client): client.model
         case .decisions(let client): client.model
+        case .tinfoil(let client): client.model
         case .external(let name): name
         }
     }
@@ -49,7 +53,8 @@ public enum Backend: Sendable {
         case .onDevice: "on-device:\(ProcessInfo.processInfo.operatingSystemVersionString)"
         case .claude(let client): "claude:\(client.model):\(client.effort)"
         case .openAI(let client): "openai:\(client.model):\(client.effort)"
-        case .decisions(let client): "decisions:\(client.model)"
+        case .decisions(let client): "decisions:\(client.model)" + (client.importantThreshold.map { ":important-from-\($0)" } ?? "")
+        case .tinfoil(let client): "tinfoil:\(client.model):\(client.effort ?? "default")"
         case .external(let name): "external:\(name)"
         }
     }
@@ -65,6 +70,7 @@ public enum Backend: Sendable {
         case .claude(let client): try client.check()
         case .openAI(let client): try client.check()
         case .decisions(let client): try client.check()
+        case .tinfoil(let client): try client.check()
         case .external: return
         }
     }
@@ -77,6 +83,7 @@ public enum Backend: Sendable {
         case .claude(let client): client.ask(prompt)
         case .openAI(let client): client.ask(prompt)
         case .decisions(let client): client.ask(prompt)
+        case .tinfoil(let client): client.ask(prompt)
         case .external: nil
         }
     }
@@ -365,16 +372,33 @@ public struct OpenAIClient: Sendable {
 /// Through Vercel's AI Gateway when `AI_GATEWAY_API_KEY` is set (model
 /// `openai/gpt-6-luna-decisions`), otherwise OpenAI directly with `OPENAI_API_KEY`
 /// (model `gpt-6-luna`). Through the gateway every request asks for zero data retention.
+///
+/// Tinfoil serves the same API from its enclaves, with open-weight decision models
+/// (`decision-small`, `decision-medium`, `decision-large`) and `TINFOIL_API_KEY`. This
+/// calls it over plain HTTPS, which doesn't check the enclave's attestation as
+/// Tinfoil's SDKs do: fine for scoring a model, not what an app should ship.
 public struct DecisionsClient: Sendable {
+    public enum Provider: Sendable { case openAI, tinfoil }
+
     public let model: String
     public let deadline: TimeInterval
     private let endpoint: URL
     private let key: String?
     public let via: String
+    /// With a threshold, the category is decided the way Karui's private route
+    /// decides it (`PrivateDecision`): Important from this probability up, whatever
+    /// the model's top answer. Nil takes the top answer.
+    public let importantThreshold: Double?
 
-    public init(model: String? = nil, deadline: TimeInterval = 120) {
+    public init(model: String? = nil, provider: Provider = .openAI, importantThreshold: Double? = nil, deadline: TimeInterval = 120) {
+        self.importantThreshold = importantThreshold
         let environment = ProcessInfo.processInfo.environment
-        if let gateway = environment["AI_GATEWAY_API_KEY"], !gateway.isEmpty {
+        if provider == .tinfoil {
+            key = environment["TINFOIL_API_KEY"].flatMap { $0.isEmpty ? nil : $0 }
+            endpoint = URL(string: "https://inference.tinfoil.sh/v1/decisions")!
+            via = "Tinfoil"
+            self.model = model ?? "decision-medium"
+        } else if let gateway = environment["AI_GATEWAY_API_KEY"], !gateway.isEmpty {
             key = gateway
             endpoint = URL(string: "https://ai-gateway.vercel.sh/v1/decisions")!
             via = "Vercel AI Gateway"
@@ -390,7 +414,9 @@ public struct DecisionsClient: Sendable {
 
     public func check() throws {
         guard key != nil else {
-            throw EvalError("No key: export AI_GATEWAY_API_KEY for Vercel's AI Gateway, or OPENAI_API_KEY for OpenAI.")
+            throw EvalError(via == "Tinfoil"
+                ? "No Tinfoil key: export TINFOIL_API_KEY in the terminal that runs this."
+                : "No key: export AI_GATEWAY_API_KEY for Vercel's AI Gateway, or OPENAI_API_KEY for OpenAI.")
         }
     }
 
@@ -419,7 +445,7 @@ public struct DecisionsClient: Sendable {
 
     /// The answer lines for a Decisions reply, or a note for a refusal; nil if it
     /// can't be read.
-    static func answer(from data: Data) -> String? {
+    static func answer(from data: Data, importantThreshold: Double? = nil) -> String? {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let answer = (object["answers"] as? [[String: Any]])?.first else { return nil }
         if answer["type"] as? String == "refusal" { return "[Decisions declined]" }
@@ -428,7 +454,12 @@ public struct DecisionsClient: Sendable {
             guard let value = entry["value"] as? String, let probability = (entry["probability"] as? NSNumber)?.doubleValue else { return nil }
             return (value, probability)
         }
-        var lines = ["Category: \(choice)"]
+        var category = choice
+        if let importantThreshold, !probabilities.isEmpty {
+            let decided = PrivateDecision.decision(probabilities: Dictionary(probabilities, uniquingKeysWith: { first, _ in first }), importantThreshold: importantThreshold)
+            category = PrivateDecision.name(of: decided.category) ?? choice
+        }
+        var lines = ["Category: \(category)"]
         if let confidence = (answer["confidence"] as? NSNumber)?.doubleValue {
             lines.append("Confidence: \(String(format: "%.3f", confidence))")
         }
@@ -443,7 +474,91 @@ public struct DecisionsClient: Sendable {
         request.timeoutInterval = deadline
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-        request.httpBody = try? JSONSerialization.data(withJSONObject: Self.body(model: model, prompt: prompt, zeroRetention: via == "Vercel AI Gateway"))
+        // Tinfoil is asked exactly what the apps' private route asks.
+        let body = via == "Tinfoil"
+            ? PrivateDecision.body(prompt: prompt, model: model)
+            : Self.body(model: model, prompt: prompt, zeroRetention: via == "Vercel AI Gateway")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+
+        let start = Date()
+        for attempt in 0..<3 {
+            let box = ResultBox<(Data?, HTTPURLResponse?)>((nil, nil))
+            let done = DispatchSemaphore(value: 0)
+            URLSession.shared.dataTask(with: request) { data, response, _ in
+                box.value = (data, response as? HTTPURLResponse)
+                done.signal()
+            }.resume()
+            done.wait()
+            let (data, response) = box.value
+            guard let data, let response else { return nil }
+            switch response.statusCode {
+            case 200:
+                guard let answer = Self.answer(from: data, importantThreshold: importantThreshold) else {
+                    FileHandle.standardError.write(Data("\nDecisions reply not understood: \(String(decoding: data.prefix(500), as: UTF8.self))\n".utf8))
+                    return nil
+                }
+                return (answer, Date().timeIntervalSince(start))
+            case 429, 500..., 408:
+                let wait = response.value(forHTTPHeaderField: "retry-after").flatMap(Double.init) ?? Double(5 << attempt)
+                Thread.sleep(forTimeInterval: min(wait, 60))
+            default:
+                FileHandle.standardError.write(Data("\nDecisions API \(response.statusCode): \(String(decoding: data, as: UTF8.self))\n".utf8))
+                return nil
+            }
+        }
+        return nil
+    }
+}
+
+/// An open-weight chat model in one of Tinfoil's enclaves, through its OpenAI-style
+/// chat completions API, sent the prompt as the one user message, with
+/// `TINFOIL_API_KEY` from the environment. Over plain HTTPS, so the enclave's
+/// attestation isn't checked, as for its decision models above.
+public struct TinfoilClient: Sendable {
+    public let model: String
+    /// The reasoning effort, for the models that take one; nil leaves the model's default.
+    public let effort: String?
+    public let deadline: TimeInterval
+
+    public init(model: String, effort: String? = nil, deadline: TimeInterval = 300) {
+        self.model = model
+        self.effort = effort
+        self.deadline = deadline
+    }
+
+    private var key: String? {
+        ProcessInfo.processInfo.environment["TINFOIL_API_KEY"].flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    public func check() throws {
+        guard key != nil else {
+            throw EvalError("No Tinfoil key: export TINFOIL_API_KEY in the terminal that runs this.")
+        }
+    }
+
+    static func body(model: String, prompt: String, effort: String?) -> [String: Any] {
+        var body: [String: Any] = ["model": model, "messages": [["role": "user", "content": prompt]]]
+        if let effort { body["reasoning_effort"] = effort }
+        return body
+    }
+
+    /// The answer's text, without the model's reasoning; nil if there is none.
+    static func answer(from data: Data) -> String? {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let message = (object["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any],
+              let text = message["content"] as? String,
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return text
+    }
+
+    public func ask(_ prompt: String) -> (answer: String, seconds: Double)? {
+        guard let key else { return nil }
+        var request = URLRequest(url: URL(string: "https://inference.tinfoil.sh/v1/chat/completions")!)
+        request.httpMethod = "POST"
+        request.timeoutInterval = deadline
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: Self.body(model: model, prompt: prompt, effort: effort))
 
         let start = Date()
         for attempt in 0..<3 {
@@ -459,7 +574,7 @@ public struct DecisionsClient: Sendable {
             switch response.statusCode {
             case 200:
                 guard let answer = Self.answer(from: data) else {
-                    FileHandle.standardError.write(Data("\nDecisions reply not understood: \(String(decoding: data.prefix(500), as: UTF8.self))\n".utf8))
+                    FileHandle.standardError.write(Data("\nTinfoil reply not understood: \(String(decoding: data.prefix(500), as: UTF8.self))\n".utf8))
                     return nil
                 }
                 return (answer, Date().timeIntervalSince(start))
@@ -467,7 +582,7 @@ public struct DecisionsClient: Sendable {
                 let wait = response.value(forHTTPHeaderField: "retry-after").flatMap(Double.init) ?? Double(5 << attempt)
                 Thread.sleep(forTimeInterval: min(wait, 60))
             default:
-                FileHandle.standardError.write(Data("\nDecisions API \(response.statusCode): \(String(decoding: data, as: UTF8.self))\n".utf8))
+                FileHandle.standardError.write(Data("\nTinfoil API \(response.statusCode): \(String(decoding: data, as: UTF8.self))\n".utf8))
                 return nil
             }
         }
