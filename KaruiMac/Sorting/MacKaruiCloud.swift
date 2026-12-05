@@ -175,4 +175,67 @@ enum MacKaruiCloud {
             return nil
         }
     }
+
+    /// Whether this notification could be something the person is expecting, as the
+    /// iPhone decides it: a model sorted it (never the rules outright, nor a silenced
+    /// sender), and an item could be it. Only a cloud judges that: the on-device model
+    /// took a trending post for a reply the person was waiting for.
+    static func couldBeExpected(_ notification: NotificationInput, result: TriageResult, policy: TriagePolicy) -> Bool {
+        guard result.engine == .onDeviceModel || result.engine == .karuiCloud || result.isModelFallback,
+              !policy.isSilencedSender(notification.sender, in: notification.source) else { return false }
+        return !ExpectedItems.candidates(for: notification, policy: policy).isEmpty
+    }
+
+    /// Expecting on the private route: the prompt Private Cloud Compute gets, sealed to
+    /// the chat model in Tinfoil's enclave (`PrivateChat`), as the iPhone asks it. Its
+    /// result only when it says this is something the person is expecting; otherwise
+    /// nil, and `current` stands.
+    static func expecting(
+        _ notification: NotificationInput,
+        current: TriageResult,
+        policy: TriagePolicy,
+        invite: String,
+        environment: SortingEnvironment,
+        chat: ((_ prompt: String, _ invite: String) async -> PrivateChat.Outcome)? = nil
+    ) async -> TriageResult? {
+        guard policy.karuiCloudRoute == .private,
+              couldBeExpected(notification, result: current, policy: policy) else { return nil }
+        let prompt = SecondOpinionPrompt.prompt(for: notification, policy: policy, correspondentMatch: environment.correspondentMatch)
+        let answer = if let chat { await chat(prompt, invite) } else {
+            await PrivateCloudClient.shared.chat(prompt: prompt, credential: invite, timeout: timeout)
+        }
+        guard case .answered(let text, let seconds) = answer, let parsed = SecondOpinionPrompt.parse(answer: text) else {
+            // The reason, never the answer's text: this log leaves out notifications.
+            let reason = switch answer {
+            case .answered: "unreadable answer"
+            case .limited: "today's limit reached"
+            case .turnedAway: "turned away"
+            case .failed(let why): why
+            }
+            SafeDiagnosticLog.shared.record("karui cloud expecting: no answer (\(reason)); nothing matched")
+            return nil
+        }
+        var result = TriageResult(
+            category: parsed.category,
+            confidence: parsed.confidence,
+            reason: parsed.reason.isEmpty ? current.reason : parsed.reason,
+            engine: .karuiCloud,
+            engineDetail: "Expecting checked by Karui Private Cloud, asked by Karui for Mac.",
+            interest: parsed.interest ?? current.interest
+        )
+        result.tags = parsed.tags
+        result.modelDuration = seconds
+        result = ExpectedItems.applying(expected: parsed.expected, to: result, for: notification, policy: policy)
+        guard result.expectedItemID != nil else {
+            SafeDiagnosticLog.shared.record("karui cloud expecting: not an expected item, in \(String(format: "%.2f", seconds)) s")
+            return nil
+        }
+        result = SavedContacts.applying(to: result, for: notification, policy: policy)
+        result = KnownCorrespondents.applying(to: result, for: notification, policy: policy, match: environment.correspondentMatch)
+        result = QuietApps.applying(to: result, for: notification, policy: policy)
+        result = environment.applyingCorrections(result, notification, policy)
+        result = SilencedSenders.applying(to: result, for: notification, policy: policy)
+        SafeDiagnosticLog.shared.record("karui cloud expecting: an expected item, in \(String(format: "%.2f", seconds)) s")
+        return result
+    }
 }

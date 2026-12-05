@@ -90,21 +90,35 @@ final class MacSorter {
             // Read each time, so the hidden setting takes effect without a relaunch.
             var classifier = FoundationModelClassifier(environment: .mac)
             classifier.sort = MacOnDeviceSort.current()
+            // Only a cloud judges what the person is expecting, as on the iPhone.
+            classifier.checksExpectedItems = false
             var result = await classifier.classify(notification, policy: policy)
             // As on the iPhone: answered by Karui Cloud, Private Cloud Compute isn't asked.
-            if let invite = self?.settings.karuiCloudInvite, let cloud = await MacKaruiCloud.sort(
-                notification, classifierResult: result, policy: policy, invite: invite, environment: .mac
-            ) {
-                result = cloud
+            if let invite = self?.settings.karuiCloudInvite {
+                if let cloud = await MacKaruiCloud.sort(
+                    notification, classifierResult: result, policy: policy, invite: invite, environment: .mac
+                ) {
+                    result = cloud
+                }
+                if let expected = await MacKaruiCloud.expecting(
+                    notification, current: result, policy: policy, invite: invite, environment: .mac
+                ) {
+                    result = expected
+                }
             }
             if self?.backoff.takeEndedPause(at: Date()) == true {
                 SafeDiagnosticLog.shared.record("second opinion: pause over, asking again; PCC quota: \(PrivateCloudComputeQuota.describe())")
             }
-            if result.engine != .karuiCloud, MacSecondOpinion.shouldAsk(about: result, policy: policy),
+            // Asked about what the person is expecting too, in any mode, as the iPhone
+            // does; asked only for that, the answer counts only when it's a match.
+            let asksForCategory = MacSecondOpinion.shouldAsk(about: result, policy: policy)
+            let asksForExpecting = policy.secondOpinionEnabled
+                && MacKaruiCloud.couldBeExpected(notification, result: result, policy: policy)
+            if result.engine != .karuiCloud, asksForCategory || asksForExpecting,
                self?.backoff.isPaused(at: Date()) == false,
                await self?.isShortcutInstalled(shortcutName) == true {
                 if let cloud = await MacSecondOpinion.ask(about: notification, policy: policy, shortcutName: shortcutName, environment: .mac) {
-                    result = cloud
+                    if asksForCategory || cloud.expectedItemID != nil { result = cloud }
                     if self?.backoff.recordAnswer() == true {
                         SafeDiagnosticLog.shared.record("second opinion: answering again, asking each time; PCC quota: \(PrivateCloudComputeQuota.describe())")
                     }
