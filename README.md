@@ -14,7 +14,7 @@ On launch it also catches up on the last day's notifications, so a relaunch or a
 
 ## Download
 
-[Download Karui for Mac 1.3.2 for Apple Silicon](https://github.com/littlebobert/karui-mac/releases/download/1.3.2/Karui-1.3.2-mac.dmg)
+[Download Karui for Mac 1.4.0 for Apple Silicon](https://github.com/littlebobert/karui-mac/releases/download/1.4.0/Karui-1.4.0-mac.dmg)
 
 ## Build and run
 
