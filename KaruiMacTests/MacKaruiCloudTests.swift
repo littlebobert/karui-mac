@@ -107,4 +107,46 @@ final class MacKaruiCloudTests: XCTestCase {
 private actor Asked {
     private(set) var all: [String] = []
     func note(_ what: String) { all.append(what) }
+
+    /// Karui Private Cloud's yes that a notification is something expected stands
+    /// only when a second, short question about the item and the notification agrees.
+    func testAnExpectedItemIsConfirmedBeforeItMatches() async throws {
+        var expectingPolicy = TriagePolicy.standard
+        expectingPolicy.karuiCloudRoute = .private
+        let item = try XCTUnwrap(expectingPolicy.addExpectedItem("a reply on my Reddit post in r/Shortcuts", lasting: .untilArrival))
+        let policy = expectingPolicy
+        let comment = NotificationInput.fromMac(
+            app: "Reddit", title: "Apple_Employees:", subtitle: nil, body: "Well that didn’t last long.", receivedAt: Date()
+        )
+        let sorted = TriageResult(category: .summary, confidence: 0.9, reason: "A comment.", engine: .karuiCloud)
+        let yes = "Category: Neutral\nExpected: \(item.number)\nConfidence: 0.6\nInterest: 3\nReason: A Reddit comment, not a direct reply to the user's post."
+        final class Asked: @unchecked Sendable { var prompts: [String] = [] }
+        func expecting(confirmation: PrivateChat.Outcome) async -> (TriageResult?, [String]) {
+            let asked = Asked()
+            let result = await MacKaruiCloud.expecting(
+                comment, current: sorted, policy: policy, invite: "invite", environment: .mac,
+                chat: { prompt, _ in
+                    asked.prompts.append(prompt)
+                    return asked.prompts.count == 1 ? .answered(yes, seconds: 1) : confirmation
+                }
+            )
+            return (result, asked.prompts)
+        }
+
+        let (no, prompts) = await expecting(confirmation: .answered("reason: A comment in another subreddit.\nanswer: no", seconds: 0.7))
+        XCTAssertNil(no, "the second question says no: nothing matches")
+        XCTAssertEqual(prompts.count, 2)
+        XCTAssertTrue(prompts[1].contains("The person is waiting for: a reply on my Reddit post in r/Shortcuts"))
+        XCTAssertFalse(prompts[1].contains("Category"), "the item and the notification alone")
+
+        let (unanswered, _) = await expecting(confirmation: .failed("timed out"))
+        XCTAssertNil(unanswered, "unconfirmed isn't a match")
+        let (unreadable, _) = await expecting(confirmation: .answered("Maybe.", seconds: 0.7))
+        XCTAssertNil(unreadable)
+
+        let (confirmed, _) = await expecting(confirmation: .answered("**Reason:** A reply to the post.\n**Answer:** Yes", seconds: 0.7))
+        XCTAssertEqual(confirmed?.expectedItemID, item.id)
+        XCTAssertEqual(confirmed?.category, .notifyNow)
+        XCTAssertEqual(confirmed?.modelDuration, 1.7)
+    }
 }

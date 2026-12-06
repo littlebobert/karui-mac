@@ -256,4 +256,20 @@ final class ExpectedItemsTests: XCTestCase {
         XCTAssertTrue(proof.instructions.contains("Copy those words exactly"))
         XCTAssertNotEqual(proof.instructions, ExpectedItems.matchInput(for: item, notification: post).instructions)
     }
+
+    func testTheConfirmingQuestion() throws {
+        var policy = TriagePolicy.standard
+        let item = try XCTUnwrap(policy.addExpectedItem("a reply on my Reddit post", lasting: .untilArrival))
+        let prompt = ExpectedItemConfirmation.prompt(
+            for: item, notification: NotificationInput(source: "Reddit", title: "Apple_Employees:", body: "Well that didn’t last long.")
+        )
+        XCTAssertTrue(prompt.hasPrefix(ExpectedItemConfirmation.instructions))
+        XCTAssertTrue(prompt.contains("The person is waiting for: a reply on my Reddit post"))
+        XCTAssertTrue(prompt.contains("Title: Apple_Employees:"))
+        XCTAssertTrue(prompt.hasSuffix("answer: yes or no"))
+        XCTAssertEqual(ExpectedItemConfirmation.parse(answer: "reason: It is.\nanswer: yes"), true)
+        XCTAssertEqual(ExpectedItemConfirmation.parse(answer: "- **Answer:** No."), false)
+        XCTAssertNil(ExpectedItemConfirmation.parse(answer: "reason: unsure\nanswer: maybe"))
+        XCTAssertNil(ExpectedItemConfirmation.parse(answer: "Yes"), "no answer line")
+    }
 }

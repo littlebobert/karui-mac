@@ -226,10 +226,28 @@ enum MacKaruiCloud {
         result.tags = parsed.tags
         result.modelDuration = seconds
         result = ExpectedItems.applying(expected: parsed.expected, to: result, for: notification, policy: policy)
-        guard result.expectedItemID != nil else {
+        guard let itemID = result.expectedItemID,
+              let item = policy.activeExpectedItems(at: .now).first(where: { $0.id == itemID }) else {
             SafeDiagnosticLog.shared.record("karui cloud expecting: not an expected item, in \(String(format: "%.2f", seconds)) s")
             return nil
         }
+        // The yes stands only when a second, short question agrees
+        // (`ExpectedItemConfirmation`): no, unreadable or unanswered, nothing matches.
+        let confirmation = ExpectedItemConfirmation.prompt(for: item, notification: notification)
+        let confirmed = if let chat { await chat(confirmation, invite) } else {
+            await PrivateCloudClient.shared.chat(prompt: confirmation, credential: invite, timeout: timeout)
+        }
+        guard case .answered(let check, let checkSeconds) = confirmed, ExpectedItemConfirmation.parse(answer: check) == true else {
+            let reason = switch confirmed {
+            case .answered(let check, _): ExpectedItemConfirmation.parse(answer: check) == false ? "no" : "unreadable answer"
+            case .limited: "today's limit reached"
+            case .turnedAway: "turned away"
+            case .failed(let why): why
+            }
+            SafeDiagnosticLog.shared.record("karui cloud expecting: an expected item, not confirmed (\(reason)); nothing matched")
+            return nil
+        }
+        result.modelDuration = seconds + checkSeconds
         result = SavedContacts.applying(to: result, for: notification, policy: policy)
         result = KnownCorrespondents.applying(to: result, for: notification, policy: policy, match: environment.correspondentMatch)
         result = QuietApps.applying(to: result, for: notification, policy: policy)
