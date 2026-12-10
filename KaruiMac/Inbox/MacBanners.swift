@@ -36,7 +36,14 @@ final class MacBanners: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    /// One banner per notification, whichever way it came (`BannerLedger`).
+    private var ledger = BannerLedger()
+
     func post(_ item: Inbox.Item) {
+        guard ledger.claim(id: item.id, fingerprint: item.fingerprint) else {
+            SafeDiagnosticLog.shared.record("banners: none for \(item.app), one went for it already")
+            return
+        }
         let content = UNMutableNotificationContent()
         content.title = item.sender.isEmpty ? item.app : item.sender
         content.subtitle = [item.app, item.shownSubtitle].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
@@ -57,8 +64,10 @@ final class MacBanners: NSObject, UNUserNotificationCenterDelegate {
         return settings.authorizationStatus != .notDetermined && settings.badgeSetting != .enabled
     }
 
-    /// Read here or elsewhere: its banner goes from Notification Center too.
-    func remove(ids: [String]) {
+    /// Read here or elsewhere: its banner goes from Notification Center too, even one
+    /// that went under the ID it had before this Mac's copy merged into it.
+    func remove(ids: [String] = [], items: [Inbox.Item] = []) {
+        let ids = ledger.takeAway(ids: ids + items.map(\.id), items: items.map { ($0.fingerprint, $0.deliveredAt) })
         guard !ids.isEmpty else { return }
         center.removeDeliveredNotifications(withIdentifiers: ids)
     }

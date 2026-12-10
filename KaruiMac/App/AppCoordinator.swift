@@ -42,7 +42,7 @@ final class AppCoordinator {
                 self.noteVerdictsArrived(verdicts)
                 self.bannerIfAtMac(added)
                 self.repostIfFocused()
-                self.banners.remove(ids: self.inbox.items.filter { !$0.isUnread }.map(\.id))
+                self.banners.remove(items: self.inbox.items.filter { !$0.isUnread })
             }
         }
     )
@@ -141,9 +141,10 @@ final class AppCoordinator {
         // held alert to its fallback, which then shows it while the person is still here.
         inbox.onRead = { [weak self] ids in
             guard let self else { return }
-            banners.remove(ids: Array(ids))
+            let items = inbox.items.filter { ids.contains($0.id) }
+            banners.remove(ids: Array(ids), items: items)
             reposted.subtract(ids)
-            let fingerprints = inbox.items.filter { ids.contains($0.id) }.map(\.fingerprint)
+            let fingerprints = items.map(\.fingerprint)
             let heldRelease = heldRelease
             Task { await heldRelease.cancel(fingerprints: fingerprints) }
         }
@@ -394,7 +395,7 @@ final class AppCoordinator {
                     Task { [weak self] in await self?.repostUnlessRead(id) }
                 case .withdraw:
                     reposted.remove(id)
-                    banners.remove(ids: [id])
+                    banners.remove(items: [item])
                     SafeDiagnosticLog.shared.record("banners: withdrew one from \(item.app), read or no longer Important")
                 case .none:
                     break
@@ -541,7 +542,7 @@ final class AppCoordinator {
             Task { await verdicts.apply(.capBulkMail, to: Array(toTell)) }
         }
         repostIfFocused()
-        banners.remove(ids: inbox.items.filter { !$0.isUnread }.map(\.id))
+        banners.remove(items: inbox.items.filter { !$0.isUnread })
     }
 
     /// A link whose item took the iPhone's fingerprint in a loose match goes again
@@ -780,7 +781,7 @@ final class AppCoordinator {
         let items = inbox.items.filter { ids.contains($0.id) && $0.isUnread }
         guard !items.isEmpty else { return }
         inbox.markRead(ids: ids)
-        banners.remove(ids: items.map(\.id))
+        banners.remove(items: items)
         let sync = sync
         let verdicts = verdicts
         let heldRelease = heldRelease
