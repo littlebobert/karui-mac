@@ -118,6 +118,46 @@ final class LooseMatchTests: XCTestCase {
         XCTAssertTrue(LooseMatch.sameNotification(app: "Slack", phone, mac))
     }
 
+    /// The iPhone's text can start "#channel @handle: ", with the channel's "#".
+    func testASlackPostWhoseTextStartsWithTheHashedChannelMatches() {
+        let phone = LooseMatch.Fields(
+            title: "Mika", subtitle: "In #tokyo",
+            body: "In #tokyo\n#tokyo @mika: :fire: [Junior Engineer - Example KK] :fire:   A perfect opportunity for a recent grad"
+        )
+        let mac = LooseMatch.Fields(
+            title: "Alumni", subtitle: "#tokyo",
+            body: "Mika: :fire: [Junior Engineer - Example KK] :fire:   A perfect opportunity for a recent grad who wants to grow"
+        )
+        XCTAssertTrue(LooseMatch.sameNotification(app: "Slack", phone, mac))
+        XCTAssertTrue(LooseMatch.sameNotification(app: "Slack", mac, phone))
+        let otherChannel = LooseMatch.Fields(title: "Alumni", subtitle: "#osaka", body: mac.body)
+        XCTAssertFalse(LooseMatch.sameNotification(app: "Slack", phone, otherChannel))
+    }
+
+    /// A Slack group message: the iPhone's "To you, …" lists the others; the Mac's
+    /// subtitle lists everyone, the sender too, and its text starts "sender: ".
+    func testASlackGroupMessageMatchesEitherWayRound() {
+        let phone = LooseMatch.Fields(
+            title: "Nao", subtitle: "To you, Ken Ito, Mika, and one other",
+            body: "To you, Ken Ito, Mika, and one other\n@Ken Ito cc @Mika Here's the plan for the interpreting work"
+        )
+        let mac = LooseMatch.Fields(
+            title: "Kotoba", subtitle: "Ken Ito, Mika, Nao, Sam Reyes",
+            body: "Nao: @Ken Ito cc @Mika\nHere's the plan for the interpreting work, as we discussed"
+        )
+        XCTAssertTrue(LooseMatch.sameNotification(app: "Slack", phone, mac))
+        XCTAssertTrue(LooseMatch.sameNotification(app: "Slack", mac, phone))
+        XCTAssertFalse(LooseMatch.slackPost(phone, mac), "not a channel")
+        let notAMember = LooseMatch.Fields(title: "Kotoba", subtitle: "Ken Ito, Mika, Sam Reyes", body: mac.body)
+        XCTAssertFalse(LooseMatch.sameNotification(app: "Slack", phone, notAMember))
+        let otherSender = LooseMatch.Fields(title: "Kotoba", subtitle: mac.subtitle, body: "Mika: @Ken Ito cc @Mika\nHere's the plan for the interpreting work")
+        XCTAssertFalse(LooseMatch.sameNotification(app: "Slack", phone, otherSender))
+        let otherText = LooseMatch.Fields(title: "Kotoba", subtitle: mac.subtitle, body: "Nao: Lunch?")
+        XCTAssertFalse(LooseMatch.sameNotification(app: "Slack", phone, otherText))
+        let withOne = LooseMatch.Fields(title: "Nao", subtitle: "To you and Mika", body: "To you and Mika\nLunch?")
+        XCTAssertTrue(LooseMatch.sameNotification(app: "Slack", withOne, LooseMatch.Fields(title: "Kotoba", subtitle: "Mika, Nao", body: "Nao: Lunch?")))
+    }
+
     /// A Slack direct message: the iPhone's titled by the sender, the Mac's by the
     /// workspace with the sender as its subtitle.
     func testASlackDirectMessageMatchesEitherWayRound() {

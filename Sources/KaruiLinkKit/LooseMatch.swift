@@ -27,7 +27,8 @@ public enum LooseMatch {
     /// message.
     public static func sameNotification(app: String, _ one: Fields, _ other: Fields) -> Bool {
         if app == KnownApp.slack.rawValue,
-           slackPost(one, other) || slackPost(other, one) || slackDirectMessage(one, other) || slackDirectMessage(other, one) {
+           slackPost(one, other) || slackPost(other, one) || slackDirectMessage(one, other) || slackDirectMessage(other, one)
+            || slackGroupMessage(one, other) || slackGroupMessage(other, one) {
             return true
         }
         let title = NotificationFingerprint.normalize(one.title)
@@ -95,11 +96,13 @@ public enum LooseMatch {
     /// (a post in the channel) as its subtitle and as the first line of the text it
     /// sends; the Mac's is titled by the workspace, with the channel as its subtitle
     /// and, from a person, "sender: " before the text. The iPhone's text can itself
-    /// start "channel @handle: ". So: the same channel, and the same text as far as
-    /// both go, each cut short at its own length.
+    /// start "channel @handle: " or "#channel @handle: ". So: the same channel, and
+    /// the same text as far as both go, each cut short at its own length. A group
+    /// message's "To you, …" is not a channel: `slackGroupMessage` has those.
     public static func slackPost(_ phone: Fields, _ mac: Fields) -> Bool {
         let phoneSubtitle = NotificationFingerprint.normalize(phone.subtitle)
-        guard let prefix = ["in #", "to #", "to "].first(where: phoneSubtitle.hasPrefix) else { return false }
+        guard !isSlackGroupSubtitle(phoneSubtitle),
+              let prefix = ["in #", "to #", "to "].first(where: phoneSubtitle.hasPrefix) else { return false }
         let channel = phoneSubtitle.dropFirst(prefix.count)
         var macChannel = Substring(NotificationFingerprint.normalize(mac.subtitle))
         if macChannel.hasPrefix("#") { macChannel = macChannel.dropFirst() }
@@ -108,10 +111,36 @@ public enum LooseMatch {
         if phoneText.hasPrefix(phoneSubtitle) {
             phoneText = phoneText.dropFirst(phoneSubtitle.count).drop { $0 == " " }
         }
-        if phoneText.hasPrefix("\(channel) @"), let colon = phoneText.range(of: ": ") {
+        if phoneText.hasPrefix("\(channel) @") || phoneText.hasPrefix("#\(channel) @"),
+           let colon = phoneText.range(of: ": ") {
             phoneText = phoneText[colon.upperBound...]
         }
         return sameSlackText(phoneText, macBody: mac.body)
+    }
+
+    /// A Slack group message: the iPhone's is titled by the sender, with "To you,
+    /// Jungo, …, and one other" as its subtitle and as the first line of its text;
+    /// the Mac's is titled by the workspace, with everyone in it, the sender among
+    /// them, as its subtitle and "sender: " before the text. So: the sender in the
+    /// Mac's list, and the same text as far as both go.
+    public static func slackGroupMessage(_ phone: Fields, _ mac: Fields) -> Bool {
+        let phoneSubtitle = NotificationFingerprint.normalize(phone.subtitle)
+        guard isSlackGroupSubtitle(phoneSubtitle) else { return false }
+        let sender = NotificationFingerprint.normalize(phone.title)
+        let members = NotificationFingerprint.normalize(mac.subtitle).components(separatedBy: ", ")
+        guard !sender.isEmpty, members.contains(sender) else { return false }
+        var phoneText = Substring(NotificationFingerprint.normalize(phone.body))
+        if phoneText.hasPrefix(phoneSubtitle) {
+            phoneText = phoneText.dropFirst(phoneSubtitle.count).drop { $0 == " " }
+        }
+        let macText = NotificationFingerprint.normalize(mac.body)
+        guard macText.hasPrefix("\(sender): ") else { return false }
+        return sameSlackText(phoneText, macBody: String(macText.dropFirst(sender.count + 2)))
+    }
+
+    /// "To you, …" or "To you and …", normalized.
+    private static func isSlackGroupSubtitle(_ subtitle: String) -> Bool {
+        subtitle.hasPrefix("to you,") || subtitle.hasPrefix("to you and ")
     }
 
     /// A Slack direct message: the iPhone's is titled by the sender, with no
