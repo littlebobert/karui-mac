@@ -61,6 +61,22 @@ public actor PrivateCloudClient {
         }
     }
 
+    /// Has a voice (`PrivateSpeech`) read `text` aloud. The same verification, sealing
+    /// and timeout as `ask`.
+    public func speech(text: String, voice: PrivateSpeech.Voice, credential: String, timeout: TimeInterval) async -> PrivateSpeech.Outcome {
+        guard let body = PrivateSpeech.bodyData(text: text, voice: voice) else { return .failed("unencodable text") }
+        let start = Date()
+        return await withTimeout(timeout, else: .failed("timed out")) {
+            switch await self.post(path: "v1/audio/speech", body: body, credential: credential, timeout: timeout) {
+            case .reply(let data, let status, let error, let resets):
+                return PrivateSpeech.outcome(data: data, status: status, karuiError: error, karuiResets: resets,
+                                             seconds: Date().timeIntervalSince(start))
+            case .failed(let reason):
+                return .failed(reason)
+            }
+        }
+    }
+
     private enum Reply: Sendable {
         case reply(Data, status: Int, karuiError: String?, karuiResets: String?)
         case failed(String)
