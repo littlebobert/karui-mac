@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		020D8CC62822DD9D02DA147A /* karui-icon-bell.jpg in Resources */ = {isa = PBXBuildFile; fileRef = AD8D3FDD0FCF47C89349DB1C /* karui-icon-bell.jpg */; };
 		03A9D4824CFC0492AF517084 /* Harvester.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8640EA18112E9AC366300AA /* Harvester.swift */; };
 		04B9EDA56D644A72178963F7 /* Inbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 640B79B0B8031650B8824CEB /* Inbox.swift */; };
 		0677EA3561193DDF916A4A39 /* MacKaruiCloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CFB36CD2B11F8A926E51089 /* MacKaruiCloud.swift */; };
@@ -91,9 +92,8 @@
 		C2E50012B0D354A658E91189 /* SyncStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD78E6FA806C0CC6D07E2BEF /* SyncStatus.swift */; };
 		C30BA3F00993F24DDF772A47 /* SecondOpinionBackoffTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAAE434D79EA0F6EE8E8AA7A /* SecondOpinionBackoffTests.swift */; };
 		C347228A7259723AA47FB4B8 /* CloudKitEntitlement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E0F2603A038F4EABE382CD4 /* CloudKitEntitlement.swift */; };
-		C43C5039D818B428147F92AE /* karui-icon-sketch.jpg in Resources */ = {isa = PBXBuildFile; fileRef = FBA486E9D9BE3F2464F6F299 /* karui-icon-sketch.jpg */; };
 		C45B77EA4308A5C8BF071917 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = F3632FBB53F7B8E38A5FFB1B /* Localizable.strings */; };
-		CB700BE0F8E338AD7CD29D25 /* karui-icon-sketch.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = 648758F78A60BBF6F2614F61 /* karui-icon-sketch.mp4 */; };
+		C645B44B5EE4AEE6091BE143 /* karui-icon-bell.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = 4AFEE5886E1AF7735E855D1C /* karui-icon-bell.mp4 */; };
 		CE9B510965CA78D9CD0F8D89 /* LoginItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5223EA087C8D20E54B0D5DDF /* LoginItem.swift */; };
 		D1283CD1A534EAB5246E66A9 /* InboxStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02059342FADE2B98EE06A434 /* InboxStore.swift */; };
 		D1453266EDBE1F7502E7FA75 /* AppCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B466F1F135069DD48A1473B /* AppCoordinator.swift */; };
@@ -148,10 +148,12 @@
 		386034427C3144C595FAB30F /* RepeatedLinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepeatedLinkTests.swift; sourceTree = "<group>"; };
 		45927B751C8797B05060174C /* RepeatedNotificationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepeatedNotificationTests.swift; sourceTree = "<group>"; };
 		462569B5AE26FA4CCA644A6A /* SortingSettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SortingSettingsStore.swift; sourceTree = "<group>"; };
+		4AFEE5886E1AF7735E855D1C /* karui-icon-bell.mp4 */ = {isa = PBXFileReference; path = "karui-icon-bell.mp4"; sourceTree = "<group>"; };
 		4B466F1F135069DD48A1473B /* AppCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppCoordinator.swift; sourceTree = "<group>"; };
 		4B9727746C8262B05FCF0C07 /* NotificationDatabaseWatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationDatabaseWatcher.swift; sourceTree = "<group>"; };
 		4C44EC3DE17DE1FCA7463F4E /* SlackLinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlackLinkTests.swift; sourceTree = "<group>"; };
 		4C6C6A7FB288172AD31256CA /* InboxEmojiHidingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxEmojiHidingTests.swift; sourceTree = "<group>"; };
+		4E2E25EF6BA1EF6E1170F921 /* one-banner */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "one-banner"; path = .; sourceTree = SOURCE_ROOT; };
 		5223EA087C8D20E54B0D5DDF /* LoginItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItem.swift; sourceTree = "<group>"; };
 		53FC48A0DD6C2ECF2AF9D224 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		54FF85BE43728EC33D14AF15 /* InboxWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxWindowController.swift; sourceTree = "<group>"; };
@@ -164,7 +166,6 @@
 		5FC73E948CF81FC2CAE4C7EA /* InboxVerdictTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxVerdictTests.swift; sourceTree = "<group>"; };
 		61B11DFC924A31F1D18275E7 /* KaruiMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaruiMacApp.swift; sourceTree = "<group>"; };
 		640B79B0B8031650B8824CEB /* Inbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Inbox.swift; sourceTree = "<group>"; };
-		648758F78A60BBF6F2614F61 /* karui-icon-sketch.mp4 */ = {isa = PBXFileReference; path = "karui-icon-sketch.mp4"; sourceTree = "<group>"; };
 		64F745A5EB586E1391FD0E0D /* SortAnswerTakeoverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SortAnswerTakeoverTests.swift; sourceTree = "<group>"; };
 		67CFD0E7402CC1B21A0E1966 /* SetupNudge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupNudge.swift; sourceTree = "<group>"; };
 		6CA9E859EEC0683C3C84FEEB /* AppIconSource.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = AppIconSource.png; sourceTree = "<group>"; };
@@ -174,7 +175,6 @@
 		75ACA25EA222D40857A4FB20 /* MacSecondOpinion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSecondOpinion.swift; sourceTree = "<group>"; };
 		7848431CC361ECFD458A049D /* MacKaruiCloudTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacKaruiCloudTests.swift; sourceTree = "<group>"; };
 		78C8C1A1CD1C7D35804D78DE /* MacBanners.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacBanners.swift; sourceTree = "<group>"; };
-		7C291DB86FBAE44252DBF29D /* karui-mac */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "karui-mac"; path = .; sourceTree = SOURCE_ROOT; };
 		7CDCA27785FCD626FF554343 /* CompanionPresence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionPresence.swift; sourceTree = "<group>"; };
 		7D3E94E96614E7F87652D0F6 /* SlackBotPostTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlackBotPostTests.swift; sourceTree = "<group>"; };
 		84FE6D61A57CB963CB4C5CCC /* MacSortingEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSortingEnvironment.swift; sourceTree = "<group>"; };
@@ -194,6 +194,7 @@
 		A557411D5121D7AA92246BF3 /* CorrespondentSources.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CorrespondentSources.swift; sourceTree = "<group>"; };
 		A5CECAAFFCA70EBB8466C441 /* SlackDirectMessageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlackDirectMessageTests.swift; sourceTree = "<group>"; };
 		A8B537E522479859BEF6FA8A /* MacFocusFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacFocusFilter.swift; sourceTree = "<group>"; };
+		AD8D3FDD0FCF47C89349DB1C /* karui-icon-bell.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "karui-icon-bell.jpg"; sourceTree = "<group>"; };
 		AFB92E764E41E683274F5389 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		B4E4F4AD73C858B7F477B797 /* InstalledAppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstalledAppTests.swift; sourceTree = "<group>"; };
 		B6E277A35F2E45B98D480B7C /* OtherMacLinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OtherMacLinkTests.swift; sourceTree = "<group>"; };
@@ -226,7 +227,6 @@
 		F4586BDD1E2D2FAA45D013BC /* IPhoneOnlyMessagesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPhoneOnlyMessagesTests.swift; sourceTree = "<group>"; };
 		F7155415284D1904A633919F /* BannerLedgerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BannerLedgerTests.swift; sourceTree = "<group>"; };
 		F9695E99FA85CB7DC2E8B73A /* SparkHarvester.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SparkHarvester.swift; sourceTree = "<group>"; };
-		FBA486E9D9BE3F2464F6F299 /* karui-icon-sketch.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "karui-icon-sketch.jpg"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -298,7 +298,7 @@
 		277C14CCB635AAA2E2CB7D80 /* Packages */ = {
 			isa = PBXGroup;
 			children = (
-				7C291DB86FBAE44252DBF29D /* karui-mac */,
+				4E2E25EF6BA1EF6E1170F921 /* one-banner */,
 			);
 			name = Packages;
 			sourceTree = "<group>";
@@ -319,8 +319,8 @@
 				6CA9E859EEC0683C3C84FEEB /* AppIconSource.png */,
 				C424AFD49EBE5C89997B8D7C /* Assets.xcassets */,
 				2CD87E065773D23C77EB5CCD /* InfoPlist.strings */,
-				FBA486E9D9BE3F2464F6F299 /* karui-icon-sketch.jpg */,
-				648758F78A60BBF6F2614F61 /* karui-icon-sketch.mp4 */,
+				AD8D3FDD0FCF47C89349DB1C /* karui-icon-bell.jpg */,
+				4AFEE5886E1AF7735E855D1C /* karui-icon-bell.mp4 */,
 				F3632FBB53F7B8E38A5FFB1B /* Localizable.strings */,
 			);
 			path = Resources;
@@ -563,8 +563,8 @@
 				41DDECE3C0F720A32A5B6505 /* Assets.xcassets in Resources */,
 				B84537441B5C3DF21B4C53E0 /* InfoPlist.strings in Resources */,
 				C45B77EA4308A5C8BF071917 /* Localizable.strings in Resources */,
-				C43C5039D818B428147F92AE /* karui-icon-sketch.jpg in Resources */,
-				CB700BE0F8E338AD7CD29D25 /* karui-icon-sketch.mp4 in Resources */,
+				020D8CC62822DD9D02DA147A /* karui-icon-bell.jpg in Resources */,
+				C645B44B5EE4AEE6091BE143 /* karui-icon-bell.mp4 in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

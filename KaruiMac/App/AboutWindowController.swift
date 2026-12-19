@@ -144,15 +144,15 @@ private struct AboutView: View {
     }
 }
 
-/// The icon, animated: glass notifications drop into a frosted glass tray, the same clip
-/// as the header of the Karui pages (assets/karui-icon-sketch.mp4 on the site), in the
-/// icon's shape and size.
+/// The icon, animated: a stop-motion of the ink-printed bell with a red dot passing it,
+/// the same frames as the header of the Karui pages (assets/karui-icon-bell.mp4 on the
+/// site), starting where the still is, in the icon's shape and size.
 /// The still stays underneath, and is all that shows with Reduce Motion on.
 private struct AnimatedAppIcon: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var still: NSImage {
-        Bundle.main.url(forResource: "karui-icon-sketch", withExtension: "jpg").flatMap(NSImage.init(contentsOf:))
+        Bundle.main.url(forResource: "karui-icon-bell", withExtension: "jpg").flatMap(NSImage.init(contentsOf:))
             ?? NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
     }
 
@@ -160,7 +160,7 @@ private struct AnimatedAppIcon: View {
         ZStack {
             Image(nsImage: still)
                 .resizable()
-            if !reduceMotion, let url = Bundle.main.url(forResource: "karui-icon-sketch", withExtension: "mp4") {
+            if !reduceMotion, let url = Bundle.main.url(forResource: "karui-icon-bell", withExtension: "mp4") {
                 LoopingVideo(url: url)
             }
         }
