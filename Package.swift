@@ -22,9 +22,9 @@ let package = Package(
         .library(name: "KaruiPrivateCloud", targets: ["KaruiPrivateCloud"])
     ],
     dependencies: [
-        // A release candidate, pinned exactly: its own dependencies are pinned and its
+        // Pinned exactly: its own dependencies are pinned and its
         // Go framework is checksummed, so nothing here moves until this line does.
-        .package(url: "https://github.com/tinfoilsh/tinfoil-swift.git", exact: "0.9.0-rc.8")
+        .package(url: "https://github.com/tinfoilsh/tinfoil-swift.git", exact: "0.9.0")
     ],
     targets: [
         .target(name: "KaruiLinkKit"),

@@ -1,13 +1,13 @@
 {
-  "originHash" : "71de1d8372914ef550479628958ed7005737197450399ba2f8a08bf01194b19b",
+  "originHash" : "cc3d96352ff10e54b4e410e61093446e46d01c11a3b710cb7a8de62206621a61",
   "pins" : [
     {
       "identity" : "encrypted-http-body-protocol",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/tinfoilsh/encrypted-http-body-protocol.git",
       "state" : {
-        "revision" : "a681fafe19ddf5ce67048f936e4e65293f72168e",
-        "version" : "0.6.0"
+        "revision" : "7e2f4f1b9a6fcff691954fcf3bc8dc1613e5b743",
+        "version" : "0.8.0"
       }
     },
     {
@@ -60,8 +60,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/tinfoilsh/tinfoil-swift.git",
       "state" : {
-        "revision" : "1e60b2f9f14bac2bb89071b23d1cfac11d7c9799",
-        "version" : "0.9.0-rc.8"
+        "revision" : "6f6977df89b7a570dbb1e0f0272ebea949cd64f3",
+        "version" : "0.9.0"
       }
     }
   ],
