@@ -138,17 +138,13 @@ final class AppCoordinator {
         openedListings.settingChanged(atLaunch: true)
         banners.start()
         // Read in its own app, or its notification cleared here: Karui's banner for it
-        // goes too, and so does the iPhone's alert, held or sent, by the push that shows
-        // nothing. iCloud's silent push alone can be held back or dropped, leaving a
-        // held alert to its fallback, which then shows it while the person is still here.
+        // goes too. The iPhone's alert, held or sent, goes by the silent push that the
+        // read mark on its iCloud record sends.
         inbox.onRead = { [weak self] ids in
             guard let self else { return }
             let items = inbox.items.filter { ids.contains($0.id) }
             banners.remove(ids: Array(ids), items: items)
             reposted.subtract(ids)
-            let fingerprints = items.map(\.fingerprint)
-            let heldRelease = heldRelease
-            Task { await heldRelease.cancel(fingerprints: fingerprints) }
         }
         refreshSetupNudge()
         // A Focus turning on catches up on the last few minutes' Important ones.
@@ -186,7 +182,7 @@ final class AppCoordinator {
                     // Banners need it, and once asked, the Dock badge needs it too.
                     if settings.reportsUse || settings.showsUnreadBadge { self.banners.requestPermission() }
                 }
-                await self.subscriptions.ensure()
+                self.subscriptions.start()
                 await presence.start()
                 // Needs Full Disk Access for Messages; Spark's part works without it.
                 await correspondents.start()
@@ -301,7 +297,9 @@ final class AppCoordinator {
     /// A change on the iPhone, pushed by CloudKit: fetched now, not on the next poll.
     func handleRemoteNotification(_ userInfo: [String: Any]) {
         guard let change = MacSubscriptions.change(in: userInfo) else {
-            SafeDiagnosticLog.shared.record("pushes: received one not for Karui's records")
+            // The iPhone's: every device with this iCloud data gets every push.
+            SafeDiagnosticLog.shared.record("pushes: one for the iPhone, ignored")
+            if MacSubscriptions.isIPhoneAlert(userInfo) { banners.removeIPhoneAlerts() }
             return
         }
         switch change {
@@ -786,13 +784,11 @@ final class AppCoordinator {
         banners.remove(items: items)
         let sync = sync
         let verdicts = verdicts
-        let heldRelease = heldRelease
         Task {
             for item in items where item.link != nil {
                 await sync.markRead(fingerprint: item.fingerprint)
             }
             await verdicts.apply(.read, to: items.map(\.fingerprint))
-            await heldRelease.cancel(fingerprints: items.map(\.fingerprint))
         }
     }
 

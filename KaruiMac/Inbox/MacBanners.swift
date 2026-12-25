@@ -72,11 +72,23 @@ final class MacBanners: NSObject, UNUserNotificationCenterDelegate {
         center.removeDeliveredNotifications(withIdentifiers: ids)
     }
 
+    /// Another Mac's word to the iPhone, which macOS showed here as Karui's.
+    func removeIPhoneAlerts() {
+        Task {
+            let ids = await center.deliveredNotifications()
+                .filter { MacSubscriptions.isIPhoneAlert($0.request.content.userInfo) }
+                .map(\.request.identifier)
+            guard !ids.isEmpty else { return }
+            center.removeDeliveredNotifications(withIdentifiers: ids)
+            SafeDiagnosticLog.shared.record("pushes: \(ids.count) of the iPhone's alerts taken away")
+        }
+    }
+
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+        MacSubscriptions.isIPhoneAlert(notification.request.content.userInfo) ? [] : [.banner, .list, .sound]
     }
 
     nonisolated func userNotificationCenter(

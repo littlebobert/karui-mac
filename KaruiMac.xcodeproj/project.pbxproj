@@ -19,6 +19,7 @@
 		12AE2ADF169EEC27C715B492 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFB92E764E41E683274F5389 /* AppDelegate.swift */; };
 		12D8F0DC431BCF9639C2C9B3 /* SortRequestDuplicateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73B8142E2F0F2B2BE520A367 /* SortRequestDuplicateTests.swift */; };
 		133F9D8A73E4F90FCA00D6D1 /* AppLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04C7D2944D42D6C87AC633F7 /* AppLauncher.swift */; };
+		18AF9CECE12CAAAC2A3DFFED /* MacSubscriptionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A466BA192FC52183AF7B2275 /* MacSubscriptionsTests.swift */; };
 		2203BD5E426CE758331C2D7E /* MacBulkMail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15D949E500EB6687C3AC4BFC /* MacBulkMail.swift */; };
 		23020A8966F305767CA6C564 /* DemoMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23A1E5BDB996F7E881DA0021 /* DemoMode.swift */; };
 		23AECE4A05A3D44584BEE2D3 /* GradingSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EB31EDB83CEFAEFEA31A984 /* GradingSession.swift */; };
@@ -194,6 +195,7 @@
 		A084182F88496A184687D07E /* LooseMatchReadTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LooseMatchReadTests.swift; sourceTree = "<group>"; };
 		A1A75765EC9DF2745AF8F9FD /* DeepLinkSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepLinkSync.swift; sourceTree = "<group>"; };
 		A2EF2A3CF2E9957E0C0B42B3 /* NotificationDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationDatabase.swift; sourceTree = "<group>"; };
+		A466BA192FC52183AF7B2275 /* MacSubscriptionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSubscriptionsTests.swift; sourceTree = "<group>"; };
 		A557411D5121D7AA92246BF3 /* CorrespondentSources.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CorrespondentSources.swift; sourceTree = "<group>"; };
 		A5CECAAFFCA70EBB8466C441 /* SlackDirectMessageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlackDirectMessageTests.swift; sourceTree = "<group>"; };
 		A8B537E522479859BEF6FA8A /* MacFocusFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacFocusFilter.swift; sourceTree = "<group>"; };
@@ -268,6 +270,7 @@
 				7848431CC361ECFD458A049D /* MacKaruiCloudTests.swift */,
 				9966F4E11291692A58B1798A /* MacOnDeviceSortTests.swift */,
 				9415F385254B465E12B36D0C /* MacRepostTests.swift */,
+				A466BA192FC52183AF7B2275 /* MacSubscriptionsTests.swift */,
 				32AAC47B5C7C54BBC67880D2 /* MacTranslationTests.swift */,
 				5986291BE197CA76F4D6CA8E /* MessagesLinkTests.swift */,
 				57E3E9CF0788DE8E74AA72D0 /* NotificationPayloadTests.swift */,
@@ -674,6 +677,7 @@
 				70278699811976FBA5C4B192 /* MacKaruiCloudTests.swift in Sources */,
 				BF792D3D6F33144FCE679096 /* MacOnDeviceSortTests.swift in Sources */,
 				8B670E4A37E933FC0B1DEF03 /* MacRepostTests.swift in Sources */,
+				18AF9CECE12CAAAC2A3DFFED /* MacSubscriptionsTests.swift in Sources */,
 				D88C4A383817FB0F719BDAD3 /* MacTranslationTests.swift in Sources */,
 				71FCA40B8355B8319BD331C2 /* MessagesLinkTests.swift in Sources */,
 				D66550355B02294EBB91F582 /* NotificationPayloadTests.swift in Sources */,
