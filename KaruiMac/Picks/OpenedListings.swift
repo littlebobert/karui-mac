@@ -39,7 +39,8 @@ final class OpenedListings {
             let recordID = recordID
             Task {
                 do {
-                    _ = try await database.modifyRecords(saving: [], deleting: [recordID])
+                    let (_, deleted) = try await database.modifyRecords(saving: [], deleting: [recordID])
+                    if case .failure(let error)? = deleted[recordID], (error as? CKError)?.code != .unknownItem { throw error }
                 } catch {
                     SafeDiagnosticLog.shared.record("picks: removing what was opened failed: \(error.localizedDescription)")
                 }
@@ -68,7 +69,9 @@ final class OpenedListings {
         record.encryptedValues[DailyPicksRecordSchema.opened] = String(decoding: data, as: UTF8.self)
         record[DailyPicksRecordSchema.updatedAt] = now
         do {
-            _ = try await database.modifyRecords(saving: [record], deleting: [], savePolicy: .allKeys)
+            // A record that couldn't be saved is in the results; the call itself doesn't throw.
+            let (saved, _) = try await database.modifyRecords(saving: [record], deleting: [], savePolicy: .allKeys)
+            if case .failure(let error)? = saved[recordID] { throw error }
             SafeDiagnosticLog.shared.record("picks: told the iPhone \(seen.count) of \(candidates.count) listings were opened before")
         } catch {
             SafeDiagnosticLog.shared.record("picks: sending what was opened failed: \(error.localizedDescription)")
