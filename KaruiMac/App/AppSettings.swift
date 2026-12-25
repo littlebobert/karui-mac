@@ -12,6 +12,7 @@ final class AppSettings {
         static let sortsOnThisMac = "sortsOnThisMac"
         static let reportsUse = "reportsUse"
         static let secondOpinionShortcutName = "secondOpinionShortcutName"
+        static let sharesOpenedPicks = "sharesOpenedPicks"
     }
 
     private let defaults: UserDefaults
@@ -62,6 +63,12 @@ final class AppSettings {
         didSet { defaults.set(secondOpinionShortcutName, forKey: Key.secondOpinionShortcutName) }
     }
 
+    /// Tells Daily Picks on the iPhone which listings were opened in Safari here
+    /// (`OpenedListings`). Off until the person turns it on.
+    var sharesOpenedPicks: Bool {
+        didSet { defaults.set(sharesOpenedPicks, forKey: Key.sharesOpenedPicks) }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         showsMenuBarItem = defaults.bool(forKey: Key.showsMenuBarItem)
@@ -71,5 +78,6 @@ final class AppSettings {
         sortsOnThisMac = defaults.object(forKey: Key.sortsOnThisMac) as? Bool ?? true
         reportsUse = defaults.object(forKey: Key.reportsUse) as? Bool ?? true
         secondOpinionShortcutName = defaults.string(forKey: Key.secondOpinionShortcutName) ?? MacSecondOpinion.defaultShortcutName
+        sharesOpenedPicks = defaults.bool(forKey: Key.sharesOpenedPicks)
     }
 }

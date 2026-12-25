@@ -245,3 +245,6 @@
 "Show Translation" = "翻訳を表示";
 "When Translate notifications is on in Karui on your iPhone, this Mac translates notifications in languages you don’t read into its own language, here on this Mac with Apple’s Translation. For the fastest translations, download the languages in System Settings → General → Language & Region → Translation Languages." = "iPhoneのKaruiで「通知を翻訳」がオンのとき、このMacは、読まない言語の通知をAppleの翻訳機能でこのMac上でMacの言語に翻訳します。いちばん速く翻訳するには、システム設定 →「一般」→「言語と地域」→「翻訳言語」で言語をダウンロードしてください。";
 "Matches what you’re expecting: “%@”." = "待っている通知「%@」に一致しました。";
+"Daily Picks" = "今日のおすすめ";
+"Leave out what you’ve opened in Safari" = "Safariで開いたものを除く";
+"Helps Daily Picks in Karui on your iPhone. Karui compares the public listings it chooses from with Safari’s history here on this Mac, and tells your iPhone only which of those you’ve opened, end-to-end encrypted through iCloud. The rest of your history never leaves this Mac." = "iPhoneのKaruiの「今日のおすすめ」を手伝います。候補になる公開情報をこのMacのSafariの履歴と照らし合わせ、すでに開いたものだけを、iCloud経由でエンドツーエンド暗号化してiPhoneに伝えます。それ以外の履歴がこのMacの外に出ることはありません。";

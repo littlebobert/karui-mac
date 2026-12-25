@@ -122,6 +122,12 @@ struct SettingsView: View {
                 Text(L10n.string("While you're using this Mac, Karui on your iPhone sends its alerts without sound, and they wait in Notification Center. This Mac shows the Important ones it didn't receive itself. Only whether you're using the Mac goes to your iPhone, through your iCloud account. Wake Me and one-time codes still alert."))
                     .foregroundStyle(.secondary)
             }
+            Section(L10n.string("Daily Picks")) {
+                Toggle(L10n.string("Leave out what you’ve opened in Safari"), isOn: $settings.sharesOpenedPicks)
+                    .onChange(of: settings.sharesOpenedPicks) { coordinator.openedListings.settingChanged() }
+                Text(L10n.string("Helps Daily Picks in Karui on your iPhone. Karui compares the public listings it chooses from with Safari’s history here on this Mac, and tells your iPhone only which of those you’ve opened, end-to-end encrypted through iCloud. The rest of your history never leaves this Mac."))
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
         .frame(width: Self.width)

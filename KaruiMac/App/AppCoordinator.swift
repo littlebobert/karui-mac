@@ -73,6 +73,7 @@ final class AppCoordinator {
     private var hasStarted = false
     private lazy var inboxWindow = InboxWindowController(coordinator: self)
     private let aboutWindow = AboutWindowController()
+    private(set) lazy var openedListings = OpenedListings(settings: settings)
 
     func showAbout() {
         aboutWindow.show()
@@ -134,6 +135,7 @@ final class AppCoordinator {
                 }
             }
         }
+        openedListings.settingChanged(atLaunch: true)
         banners.start()
         // Read in its own app, or its notification cleared here: Karui's banner for it
         // goes too, and so does the iPhone's alert, held or sent, by the push that shows

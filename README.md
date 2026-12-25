@@ -39,6 +39,8 @@ Only what it needs to build a link, and only for the apps it knows:
 - Slack's notification log and saved workspace list, for the channel and the workspace's address.
 - Messages' database, for who is in the conversation.
 
+With *Leave out what you've opened in Safari* on (off by default), also Safari's history: see [Daily Picks](#daily-picks).
+
 LINE is not supported: its notifications identify nothing, and LINE for Mac keeps its data encrypted.
 
 [Experiments/FINDINGS.md](Experiments/FINDINGS.md) documents each app's notifications and how its links are built, with the script that was used to look.
@@ -132,11 +134,20 @@ Karui for Mac can't use Private Cloud Compute itself, since a Developer ID profi
 2. runs **Use Model** set to Private Cloud Compute with the Shortcut Input as the request (follow-up off),
 3. stops and outputs the model's Response, doing nothing when there's nowhere to output.
 
+## Daily Picks
+
+Daily Picks is a feature of Karui on the iPhone: each morning it chooses a few events and Hacker News stories. An iPhone can't see what's been opened in Safari, so this Mac helps.
+
+Settings → *iPhone* → *Leave out what you've opened in Safari* (`OpenedListings`), off by default. Every hour, the Mac reads the same public listings the iPhone does, compares them with the last 180 days of Safari's history here (`SafariHistory`), and writes the IDs of those already opened to a `DailyPicks` record in the person's iCloud, end-to-end encrypted. Nothing else of the history leaves the Mac, and none of it is kept or logged. The iPhone's own `DailyPicks` record says which listings to read, and exists only while Daily Picks is on there. Turning the switch off deletes the Mac's record.
+
+The listings are calendars read as iCalendar subscriptions, for the city the person chose (`CalendarFeed.City`: the 87 Luma has a calendar for, with about 20 more groups for Tokyo) and any they add, and Hacker News' search API. No event pages are scraped. Connpass isn't included: it blocks automated reading, and its API needs a key each person applies for.
+
 ## KaruiLinkKit and KaruiSorting
 
 The Swift package at the repository root holds what the Mac app and the iPhone app share. The iPhone app depends on both by this repository's URL.
 
 - **KaruiLinkKit** is what they must agree on: how a notification is fingerprinted and the shape of the records each sends.
+- **KaruiPicks** is Daily Picks' feeds, seen-page matching, questions and list, shared with the iPhone app.
 - **KaruiSorting** is how Karui sorts a notification: the rules, prompts, and on-device classifier the iPhone app uses too, so the two sort the same way. What depends on the app it runs in comes in through `SortingEnvironment`.
 
 ## Builds from source
