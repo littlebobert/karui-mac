@@ -225,7 +225,7 @@ final class Inbox {
     // The view's settings, kept across launches.
     var grouping: Grouping { didSet { defaults.set(grouping.rawValue, forKey: "inbox.grouping") } }
     var isCompact: Bool { didSet { defaults.set(isCompact, forKey: "inbox.isCompact") } }
-    /// The selected notification under the list, as in Mail; off unless turned on.
+    /// The selected notification under the list, as in Mail.
     var showsPreview: Bool { didSet { defaults.set(showsPreview, forKey: "inbox.showsPreview") } }
     var previewHeight: Double { didSet { defaults.set(previewHeight, forKey: "inbox.previewHeight") } }
     var shownCategories: Set<String> { didSet { defaults.set(Array(shownCategories).sorted(), forKey: "inbox.shownCategories"); invalidateCaches() } }
@@ -383,7 +383,15 @@ final class Inbox {
     /// Bumped by Escape in the search field; the list takes the keyboard back.
     var listFocusRequest = 0
 
-    init(defaults: UserDefaults = .standard, store: InboxStore? = nil) {
+    /// A new install starts compact with the preview showing. One from before that was
+    /// the start (1.7.1) keeps the layout it has, chosen or not.
+    init(defaults: UserDefaults = .standard, store: InboxStore? = nil, isNewInstall: Bool? = nil) {
+        if isNewInstall ?? store?.isNew ?? false {
+            // Saved now: from the next launch on, it's not a new install.
+            for key in ["inbox.isCompact", "inbox.showsPreview"] where defaults.object(forKey: key) == nil {
+                defaults.set(true, forKey: key)
+            }
+        }
         self.defaults = defaults
         self.store = store
         items = (store?.load() ?? []).map { item in

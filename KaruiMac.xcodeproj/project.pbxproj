@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0118342EDD9A4E6408909555 /* InboxLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94ACEF31996E1692759D290B /* InboxLayoutTests.swift */; };
 		020D8CC62822DD9D02DA147A /* karui-icon-bell.jpg in Resources */ = {isa = PBXBuildFile; fileRef = AD8D3FDD0FCF47C89349DB1C /* karui-icon-bell.jpg */; };
 		03A9D4824CFC0492AF517084 /* Harvester.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8640EA18112E9AC366300AA /* Harvester.swift */; };
 		04B9EDA56D644A72178963F7 /* Inbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 640B79B0B8031650B8824CEB /* Inbox.swift */; };
@@ -188,6 +189,7 @@
 		8971A5A194FC9644337F7A93 /* KaruiMacTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KaruiMacTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		8EEE7B71408AB0ECDF0A133A /* MacTranslator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacTranslator.swift; sourceTree = "<group>"; };
 		9415F385254B465E12B36D0C /* MacRepostTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRepostTests.swift; sourceTree = "<group>"; };
+		94ACEF31996E1692759D290B /* InboxLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxLayoutTests.swift; sourceTree = "<group>"; };
 		9789D39272AA5E1B1CC4C22B /* MessagesHarvester.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessagesHarvester.swift; sourceTree = "<group>"; };
 		9966F4E11291692A58B1798A /* MacOnDeviceSortTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacOnDeviceSortTests.swift; sourceTree = "<group>"; };
 		9A3295DFE830DF339CC4864C /* BannerLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BannerLedger.swift; sourceTree = "<group>"; };
@@ -266,6 +268,7 @@
 				D93392F8F852EAF234D01396 /* GradingSessionTests.swift */,
 				5F8A8E24AC672721C575D699 /* HeldReleaseTests.swift */,
 				4C6C6A7FB288172AD31256CA /* InboxEmojiHidingTests.swift */,
+				94ACEF31996E1692759D290B /* InboxLayoutTests.swift */,
 				5FC73E948CF81FC2CAE4C7EA /* InboxVerdictTests.swift */,
 				B4E4F4AD73C858B7F477B797 /* InstalledAppTests.swift */,
 				F4586BDD1E2D2FAA45D013BC /* IPhoneOnlyMessagesTests.swift */,
@@ -677,6 +680,7 @@
 				8588228878C40A8C5DE4AC48 /* HeldReleaseTests.swift in Sources */,
 				72C2AEC48E84A34A0346842C /* IPhoneOnlyMessagesTests.swift in Sources */,
 				BA6E8B97478713D58190D1BC /* InboxEmojiHidingTests.swift in Sources */,
+				0118342EDD9A4E6408909555 /* InboxLayoutTests.swift in Sources */,
 				D4A3C8A89F7646C2BDF159AE /* InboxVerdictTests.swift in Sources */,
 				3AB0460E7B8E363EE8473FEC /* InstalledAppTests.swift in Sources */,
 				6A22D362EE06F68C6D7B6737 /* LooseMatchReadTests.swift in Sources */,

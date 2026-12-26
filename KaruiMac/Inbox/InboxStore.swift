@@ -136,17 +136,20 @@ final class InboxEntry {
 final class InboxStore {
     nonisolated static let retention: TimeInterval = 30 * 24 * 60 * 60
 
+    /// Whether this launch made the store: Karui is new on this Mac.
+    let isNew: Bool
     private let container: ModelContainer?
     private var context: ModelContext? { container.map { ModelContext($0) } }
 
     init() {
-        container = Self.makeContainer()
+        let directory = URL.applicationSupportDirectory.appending(path: "Karui", directoryHint: .isDirectory)
+        let existed = FileManager.default.fileExists(atPath: directory.appending(path: "Inbox.store").path)
+        container = Self.makeContainer(in: directory)
+        isNew = !existed && container != nil
     }
 
-    private static func makeContainer() -> ModelContainer? {
+    private static func makeContainer(in directory: URL) -> ModelContainer? {
         do {
-            let directory = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-                .appending(path: "Karui", directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let configuration = ModelConfiguration(
                 "Inbox",
