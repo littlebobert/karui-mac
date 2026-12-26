@@ -212,19 +212,19 @@ kit_change_notice() {
 }
 kit_change_notice
 
+# Update notes are plain sentences, one per paragraph: no heading, no bullets.
+plain_notes() {
+  awk '{ sub(/^[[:space:]]+/, ""); sub(/^(-|\*|•)[[:space:]]+/, ""); sub(/[[:space:]]+$/, "")
+         if ($0 != "") { if (n++) print ""; print } }'
+}
+
 mkdir -p "$RELEASE_DIR"
 if [[ -n "$NOTES_FILE_ARG" ]]; then
   [[ -f "$NOTES_FILE_ARG" ]] || { echo "error: notes file not found: $NOTES_FILE_ARG" >&2; exit 1; }
-  cp "$NOTES_FILE_ARG" "$NOTES_FILE"
+  PLAIN_NOTES="$(plain_notes < "$NOTES_FILE_ARG")"
+  printf '%s\n' "$PLAIN_NOTES" > "$NOTES_FILE"
 elif [[ ${#NOTES[@]} -gt 0 ]]; then
-  {
-    for note in "${NOTES[@]}"; do
-      # A note already written as a list item keeps one bullet, not two.
-      note="${note#"${note%%[![:space:]]*}"}"
-      note="${note#- }"; note="${note#• }"; note="${note#\* }"
-      echo "- $note"
-    done
-  } > "$NOTES_FILE"
+  printf '%s\n' "${NOTES[@]}" | plain_notes > "$NOTES_FILE"
 else
   echo "error: provide at least one --notes value or --notes-file" >&2
   exit 1
