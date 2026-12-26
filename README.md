@@ -28,7 +28,8 @@ Requires Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ## Required permissions
 
-- **Full Disk Access** — macOS keeps Notification Center's database behind it. There is no prompt, and macOS does not list an app whose reads it refused: in System Settings → Privacy & Security → Full Disk Access, press + and choose Karui. On macOS 27.3 or later, then choose *Bypass System Protections*: *Choose Folders* doesn't cover another app's group container, which is where that database is.
+- **On macOS 27.3 or later, the folders Karui reads** — it asks for each from inside the app: Notification Center's, which it can't work without, then Messages' and the one that says which Focus is on, and Safari's only for *Leave out what you've opened in Safari*. Click Allow, then Allow again in the panel, which is already in the right folder. macOS remembers each one. Full Disk Access works too: choose *Bypass System Protections*, since *Choose Folders* in System Settings doesn't cover another app's group container, which is where Notification Center's database is.
+- **On earlier versions, Full Disk Access** — macOS keeps Notification Center's database behind it. There is no prompt, and macOS does not list an app whose reads it refused: in System Settings → Privacy & Security → Full Disk Access, press + and choose Karui.
 
 ## What it reads
 

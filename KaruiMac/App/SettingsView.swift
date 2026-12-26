@@ -44,8 +44,8 @@ struct SettingsView: View {
                 .tabItem { Label(L10n.string("iPhone"), systemImage: "iphone") }
             sortingTab
                 .tabItem { Label(L10n.string("Sorting"), systemImage: "line.3.horizontal.decrease.circle") }
-            fullDiskAccessTab
-                .tabItem { Label(L10n.string("Full Disk Access"), systemImage: "lock.shield") }
+            accessTab
+                .tabItem { Label(ProtectedFolder.canBeChosen ? L10n.string("Access") : L10n.string("Full Disk Access"), systemImage: "lock.shield") }
         }
         .onAppear {
             coordinator.loginItem.refresh()
@@ -124,7 +124,10 @@ struct SettingsView: View {
             }
             Section(L10n.string("Daily Picks")) {
                 Toggle(L10n.string("Leave out what you’ve opened in Safari"), isOn: $settings.sharesOpenedPicks)
-                    .onChange(of: settings.sharesOpenedPicks) { coordinator.openedListings.settingChanged() }
+                    .onChange(of: settings.sharesOpenedPicks) { coordinator.sharesOpenedPicksChanged() }
+                if settings.sharesOpenedPicks, coordinator.fullDiskAccess.refused.contains(.safari) {
+                    folderRow(.safari)
+                }
                 Text(L10n.string("Helps Daily Picks in Karui on your iPhone. Karui compares the public listings it chooses from with Safari’s history here on this Mac, and tells your iPhone only which of those you’ve opened, end-to-end encrypted through iCloud. The rest of your history never leaves this Mac."))
                     .foregroundStyle(.secondary)
             }
@@ -183,6 +186,54 @@ struct SettingsView: View {
         .task(id: settings.secondOpinionShortcutName) { await checkShortcut() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await checkShortcut() }
+        }
+    }
+
+    @ViewBuilder
+    private var accessTab: some View {
+        if ProtectedFolder.canBeChosen {
+            foldersTab
+        } else {
+            fullDiskAccessTab
+        }
+    }
+
+    private var foldersTab: some View {
+        Form {
+            Section {
+                folderRow(.notificationCenter)
+                folderRow(.messages)
+                folderRow(.focus)
+            } footer: {
+                Text(L10n.string("Each one opens just that folder. If you gave Karui Full Disk Access, they’re all allowed already."))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if !coordinator.fullDiskAccess.stillRefused.isEmpty {
+                Section(L10n.string("Full Disk Access")) {
+                    Text(L10n.string("macOS still won’t let Karui read a folder you allowed. Full Disk Access lets it read them all: press + under the list, choose Karui, then Bypass System Protections."))
+                        .foregroundStyle(.secondary)
+                    Button(L10n.string("Open System Settings")) {
+                        coordinator.fullDiskAccess.openSystemSettings()
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: Self.width)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func folderRow(_ folder: ProtectedFolder) -> some View {
+        LabeledContent {
+            if coordinator.fullDiskAccess.refused.contains(folder) {
+                Button(L10n.string("Allow…")) { coordinator.allow(folder) }
+            } else {
+                Text(L10n.string("Allowed"))
+            }
+        } label: {
+            Text(folder.name)
+            Text(folder.purpose)
         }
     }
 

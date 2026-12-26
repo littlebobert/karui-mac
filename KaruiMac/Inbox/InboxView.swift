@@ -14,7 +14,9 @@ struct InboxView: View {
                     }
                         .padding([.horizontal, .top], 16)
                 } else {
-                    FullDiskAccessCard(fullDiskAccess: coordinator.fullDiskAccess)
+                    FullDiskAccessCard(fullDiskAccess: coordinator.fullDiskAccess) {
+                        coordinator.allow(.notificationCenter)
+                    }
                         .padding([.horizontal, .top], 16)
                 }
             }
@@ -22,6 +24,7 @@ struct InboxView: View {
             if coordinator.fullDiskAccess.isGranted || DemoMode.isActive, let step = coordinator.setupStep {
                 SetupNudgeCard(
                     step: step,
+                    onAllow: { coordinator.allow($0) },
                     onTurnOnSending: {
                         coordinator.settings.asksIPhoneToSort = true
                         coordinator.setupNudge.forcedStep = nil
@@ -459,7 +462,7 @@ private struct MissingDatabaseCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(L10n.string("Notification Center’s database is missing"))
                     .font(.headline)
-                Text(L10n.string("macOS can delete it when the disk runs out of space, and makes a new one only when Notification Center restarts, or when you log out or restart your Mac. Restarting Notification Center clears the notifications it lists now. Full Disk Access is fine."))
+                Text(L10n.string("macOS can delete it when the disk runs out of space, and makes a new one only when Notification Center restarts, or when you log out or restart your Mac. Restarting Notification Center clears the notifications it lists now. Karui’s access to it is fine."))
                 if fullDiskAccess.notificationCenterRestart == .failed {
                     Text(L10n.string("Notification Center didn’t make a new database. Log out and back in, or restart your Mac."))
                         .foregroundStyle(.secondary)
@@ -479,12 +482,19 @@ private struct MissingDatabaseCard: View {
     }
 }
 
+/// Karui can't read Notification Center's database: from macOS 27.3, Allow opens just
+/// its folder, and Full Disk Access is there for a Mac where that doesn't work.
 private struct FullDiskAccessCard: View {
     let fullDiskAccess: FullDiskAccess
+    let onAllow: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Toggled as the card appears and each time Karui comes back without access:
     /// the shield wiggles once, since nothing else works until it's on.
     @State private var wiggle = false
+
+    private var usesFullDiskAccess: Bool {
+        !ProtectedFolder.canBeChosen || fullDiskAccess.hasOpenedSystemSettings
+    }
 
     var body: some View {
         GroupBox {
@@ -495,15 +505,30 @@ private struct FullDiskAccessCard: View {
                     .symbolEffect(.wiggle, options: .nonRepeating, value: wiggle)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(L10n.string("Full Disk Access is off"))
-                        .font(.headline)
-                    Text(FullDiskAccess.instructions)
+                    if usesFullDiskAccess {
+                        Text(L10n.string("Full Disk Access is off"))
+                            .font(.headline)
+                        Text(FullDiskAccess.instructions)
+                    } else {
+                        Text(L10n.string("Let Karui read your notifications"))
+                            .font(.headline)
+                        Text(L10n.string("Karui reads Notification Center’s database to show your notifications here and find where each one opens. Click Allow, then Allow again in the window that opens. There’s nothing to select there, and Karui gets only that folder."))
+                        if fullDiskAccess.stillRefused.contains(.notificationCenter) {
+                            Text(L10n.string("macOS still won’t let Karui read it. Use Full Disk Access instead."))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                     HStack {
-                        Button(L10n.string("Open System Settings")) {
+                        if ProtectedFolder.canBeChosen {
+                            Button(L10n.string("Allow…"), action: onAllow)
+                        }
+                        Button(usesFullDiskAccess ? L10n.string("Open System Settings") : L10n.string("Use Full Disk Access Instead")) {
                             fullDiskAccess.openSystemSettings()
                         }
-                        Button(L10n.string("Show Karui in Finder")) {
-                            fullDiskAccess.revealInFinder()
+                        if usesFullDiskAccess {
+                            Button(L10n.string("Show Karui in Finder")) {
+                                fullDiskAccess.revealInFinder()
+                            }
                         }
                         if fullDiskAccess.hasOpenedSystemSettings {
                             Button(L10n.string("Quit and Reopen Karui")) {

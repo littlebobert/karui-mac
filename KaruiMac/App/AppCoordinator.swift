@@ -184,7 +184,7 @@ final class AppCoordinator {
                 }
                 self.subscriptions.start()
                 await presence.start()
-                // Needs Full Disk Access for Messages; Spark's part works without it.
+                // Messages' part needs its folder; Spark's works without it.
                 await correspondents.start()
             }
         }
@@ -195,6 +195,41 @@ final class AppCoordinator {
         let sync = sync
         let syncStatus = syncStatus
         Task { syncStatus.status = await sync.refreshStatus() }
+    }
+
+    /// Asks for a folder macOS protects, then starts what was waiting for it.
+    func allow(_ folder: ProtectedFolder) {
+        guard fullDiskAccess.ask(for: folder) else { return }
+        switch folder {
+        case .notificationCenter:
+            startWatchingIfPossible()
+        case .messages:
+            // Who the person writes to in Messages goes out daily; not a day late.
+            let correspondents = correspondents
+            if syncStatus.status.isAvailable { Task { await correspondents.send() } }
+        case .focus:
+            focusWatcher.start()
+        case .safari:
+            openedListings.settingChanged()
+        }
+    }
+
+    /// Leaving out what was opened in Safari needs its history: asked for as the
+    /// switch goes on, which goes back off if the person cancels.
+    func sharesOpenedPicksChanged() {
+        guard settings.sharesOpenedPicks, ProtectedFolder.canBeChosen else {
+            openedListings.settingChanged()
+            return
+        }
+        // Not from inside the switch's own update: the panel runs until it's closed.
+        Task {
+            if fullDiskAccess.ask(for: .safari) {
+                openedListings.settingChanged()
+            } else {
+                // Its own change comes back here, off.
+                settings.sharesOpenedPicks = false
+            }
+        }
     }
 
     /// Full Disk Access is granted in System Settings, so it's rechecked each time
@@ -459,7 +494,10 @@ final class AppCoordinator {
 
     var setupStep: SetupNudge.Step? {
         guard !DemoMode.isActive else { return nil }
-        return setupNudge.step(settings: settings, sorting: sortingSettings, canSort: canSortHere)
+        return setupNudge.step(
+            settings: settings, sorting: sortingSettings, canSort: canSortHere,
+            refused: ProtectedFolder.canBeChosen ? fullDiskAccess.refused : []
+        )
     }
 
     /// With the iPhone's settings, as the notification arrives.

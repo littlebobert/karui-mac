@@ -95,7 +95,7 @@
 "Count" = "件数";
 "Newest" = "最新";
 "Notification Center’s database is missing" = "通知センターのデータベースがありません";
-"macOS can delete it when the disk runs out of space, and makes a new one only when Notification Center restarts, or when you log out or restart your Mac. Restarting Notification Center clears the notifications it lists now. Full Disk Access is fine." = "ディスクの空きがなくなると、macOSがこのデータベースを削除することがあります。新しいデータベースは、通知センターが再起動したとき、またはログアウトやMacの再起動のときにだけ作られます。通知センターを再起動すると、今表示されている通知は消えます。フルディスクアクセスは問題ありません。";
+"macOS can delete it when the disk runs out of space, and makes a new one only when Notification Center restarts, or when you log out or restart your Mac. Restarting Notification Center clears the notifications it lists now. Karui’s access to it is fine." = "ディスクの空きがなくなると、macOSがこのデータベースを削除することがあります。新しいデータベースは、通知センターが再起動したとき、またはログアウトやMacの再起動のときにだけ作られます。通知センターを再起動すると、今表示されている通知は消えます。Karuiのアクセス権は問題ありません。";
 "Notification Center didn’t make a new database. Log out and back in, or restart your Mac." = "通知センターが新しいデータベースを作りませんでした。ログアウトしてもう一度ログインするか、Macを再起動してください。";
 "Restart Notification Center" = "通知センターを再起動";
 "Find" = "検索";
@@ -249,3 +249,28 @@
 "Daily Picks" = "今日のおすすめ";
 "Leave out what you’ve opened in Safari" = "Safariで開いたものを除く";
 "Helps Daily Picks in Karui on your iPhone. Karui compares the public listings it chooses from with Safari’s history here on this Mac, and tells your iPhone only which of those you’ve opened, end-to-end encrypted through iCloud. The rest of your history never leaves this Mac." = "iPhoneのKaruiの「今日のおすすめ」を手伝います。候補になる公開情報をこのMacのSafariの履歴と照らし合わせ、すでに開いたものだけを、iCloud経由でエンドツーエンド暗号化してiPhoneに伝えます。それ以外の履歴がこのMacの外に出ることはありません。";
+
+/* Folders macOS protects */
+"Focus" = "集中モード";
+"Safari’s history" = "Safariの履歴";
+"Shows your notifications here, and finds where each one opens. Karui needs this one." = "通知をここに表示し、各通知の開き先を調べます。Karuiにはこのフォルダが必要です。";
+"Opens the right conversation, notices when you’ve read or answered a message, and knows who you write to." = "該当する会話を開き、メッセージを読んだり返信したりしたことや、やり取りのある相手を把握します。";
+"Shows you Important notifications while a Focus that allows Karui is on." = "Karuiを許可している集中モードがオンの間も、「重要」の通知を表示します。";
+"Leaves what you’ve already opened out of Daily Picks." = "すでに開いたものを「今日のおすすめ」から除きます。";
+"Allow" = "許可";
+"Allow…" = "許可…";
+"Allowed" = "許可済み";
+"Access" = "アクセス";
+"Click Allow. There’s nothing to select: the folder Karui reads for %@ is already open." = "「許可」をクリックしてください。Karuiが読むフォルダ（%@）はすでに開いているので、何も選ぶ必要はありません。";
+"That’s a different folder." = "別のフォルダが選ばれています。";
+"Cancel and try again, then click Allow without choosing anything. Karui needs only the folder named “%@”." = "キャンセルしてやり直し、何も選ばずに「許可」をクリックしてください。Karuiに必要なのは「%@」フォルダだけです。";
+"Let Karui read your notifications" = "Karuiに通知の読み取りを許可";
+"Karui reads Notification Center’s database to show your notifications here and find where each one opens. Click Allow, then Allow again in the window that opens. There’s nothing to select there, and Karui gets only that folder." = "Karuiは通知センターのデータベースを読み、通知をここに表示して、各通知の開き先を調べます。「許可」をクリックし、開いたウインドウでもう一度「許可」をクリックしてください。何も選ぶ必要はなく、Karuiが読めるようになるのはそのフォルダだけです。";
+"macOS still won’t let Karui read it. Use Full Disk Access instead." = "macOSがまだ読み取りを許可していません。代わりにフルディスクアクセスを使ってください。";
+"Use Full Disk Access Instead" = "代わりにフルディスクアクセスを使う";
+"Let Karui read Messages" = "Karuiに「メッセージ」の読み取りを許可";
+"Let Karui see which Focus is on" = "オンになっている集中モードをKaruiに伝える";
+"Each one opens just that folder. If you gave Karui Full Disk Access, they’re all allowed already." = "それぞれ、許可されるのはそのフォルダだけです。Karuiにフルディスクアクセスを許可している場合は、すべて許可済みです。";
+"macOS still won’t let Karui read a folder you allowed. Full Disk Access lets it read them all: press + under the list, choose Karui, then Bypass System Protections." = "許可したフォルダを、Karuiがまだ読めません。フルディスクアクセスを使うとすべて読めるようになります。リストの下の「+」を押してKaruiを選び、「システム保護を無視」を選んでください。";
+"Notification Center" = "通知センター";
+"Messages" = "メッセージ";

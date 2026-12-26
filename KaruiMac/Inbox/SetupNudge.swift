@@ -3,8 +3,8 @@ import KaruiSorting
 import Observation
 import SwiftUI
 
-/// One step toward sorting on this Mac, offered at the top of the inbox: only the
-/// next one that's missing, gone by itself once done, and gone for good after Not
+/// One step toward sorting on this Mac, offered at the top of the inbox, after the
+/// folders Karui works better with (`ProtectedFolder`): only the next one that's missing, gone by itself once done, and gone for good after Not
 /// Now. Sorting here is on by default; what keeps it from working is the iPhone's
 /// settings not having arrived, or the Shortcut Second Opinion needs. Last, a
 /// reminder about the Focus Karui uses on the iPhone, which this Mac can't check.
@@ -12,6 +12,10 @@ import SwiftUI
 @Observable
 final class SetupNudge {
     enum Step: String, CaseIterable {
+        /// macOS refuses Messages' folder.
+        case messagesFolder
+        /// macOS refuses the folder that says which Focus is on.
+        case focusFolder
         /// The iPhone hasn't sent its settings: Show History on your Mac is off there.
         case iPhoneSettings
         /// Second Opinion is on in Karui on the iPhone, and the Shortcut is missing here.
@@ -44,8 +48,9 @@ final class SetupNudge {
 
     /// The first step still missing and not put off. A sorting step put off doesn't
     /// keep the Focus reminder from showing after it.
-    func step(settings: AppSettings, sorting: SortingSettingsStore, canSort: Bool) -> Step? {
+    func step(settings: AppSettings, sorting: SortingSettingsStore, canSort: Bool, refused: Set<ProtectedFolder> = []) -> Step? {
         if let forcedStep { return forcedStep }
+        if let folder = Self.folderStep(refused: refused, dismissed: dismissed) { return folder }
         guard sorting.hasChecked else { return nil }
         var steps: [Step] = []
         if #available(macOS 26.0, *), settings.sortsOnThisMac {
@@ -63,6 +68,14 @@ final class SetupNudge {
             }
         }
         return steps.first { !dismissed.contains($0.rawValue) }
+    }
+
+    /// The next folder to ask for. Notification Center's has a card of its own, which
+    /// comes before every step, and Safari's is asked for in Settings.
+    static func folderStep(refused: Set<ProtectedFolder>, dismissed: Set<String>) -> Step? {
+        [Step.messagesFolder, .focusFolder].first { step in
+            step.folder.map(refused.contains) == true && !dismissed.contains(step.rawValue)
+        }
     }
 
     func dismiss(_ step: Step) {
@@ -83,8 +96,19 @@ final class SetupNudge {
     }
 }
 
+extension SetupNudge.Step {
+    var folder: ProtectedFolder? {
+        switch self {
+        case .messagesFolder: .messages
+        case .focusFolder: .focus
+        default: nil
+        }
+    }
+}
+
 struct SetupNudgeCard: View {
     let step: SetupNudge.Step
+    let onAllow: (ProtectedFolder) -> Void
     let onTurnOnSending: () -> Void
     let onDismiss: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -111,6 +135,10 @@ struct SetupNudgeCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                     HStack {
                         switch step {
+                        case .messagesFolder, .focusFolder:
+                            Button(L10n.string("Allow…")) {
+                                if let folder = step.folder { onAllow(folder) }
+                            }
                         case .iPhoneSettings:
                             EmptyView()
                         case .secondOpinionShortcut:
@@ -140,6 +168,8 @@ struct SetupNudgeCard: View {
 
     private var icon: String {
         switch step {
+        case .messagesFolder: "message"
+        case .focusFolder: "moon"
         case .iPhoneSettings: "iphone"
         case .secondOpinionShortcut: "cloud"
         case .sendToIPhone: "arrow.up.forward.app"
@@ -149,6 +179,8 @@ struct SetupNudgeCard: View {
 
     private var title: String {
         switch step {
+        case .messagesFolder: L10n.string("Let Karui read Messages")
+        case .focusFolder: L10n.string("Let Karui see which Focus is on")
         case .iPhoneSettings: L10n.string("Sort notifications the moment they arrive")
         case .secondOpinionShortcut: L10n.string("Add the Private Cloud Sorting Shortcut")
         case .sendToIPhone: L10n.string("Get notifications only this Mac received on your iPhone")
@@ -158,6 +190,10 @@ struct SetupNudgeCard: View {
 
     private var message: String {
         switch step {
+        case .messagesFolder:
+            ProtectedFolder.messages.purpose
+        case .focusFolder:
+            ProtectedFolder.focus.purpose
         case .iPhoneSettings:
             L10n.string("This Mac can sort each notification with your iPhone’s settings as soon as it arrives. In Karui on your iPhone, open Settings → Karui for Mac and turn on Show History on your Mac.")
         case .secondOpinionShortcut:

@@ -1,9 +1,11 @@
 import AppKit
 import Observation
 
-/// Whether this app may read Notification Center's database, which macOS keeps
-/// behind Full Disk Access. There is no API to ask for it: the person turns the app
-/// on in System Settings, and the app finds out by trying to read.
+/// Whether this app may read Notification Center's database, and the other folders
+/// macOS protects (`ProtectedFolder`). From macOS 27.3 the person opens each one from
+/// inside the app; Full Disk Access opens them all, and is the only way before that.
+/// There is no API to ask for it: the person turns the app on in System Settings. Either
+/// way the app finds out by trying to read.
 @MainActor
 @Observable
 final class FullDiskAccess {
@@ -24,6 +26,10 @@ final class FullDiskAccess {
     /// Whether System Settings was opened from here, after which a relaunch is offered:
     /// macOS doesn't always apply the change to a running app.
     private(set) var hasOpenedSystemSettings = false
+    /// The folders macOS refuses.
+    private(set) var refused: Set<ProtectedFolder> = []
+    /// Chosen in the panel, and still refused: Full Disk Access is left.
+    private(set) var stillRefused: Set<ProtectedFolder> = []
     private let probe: URL
 
     /// Messages' database, also behind Full Disk Access, probed in case a macOS
@@ -46,10 +52,28 @@ final class FullDiskAccess {
         }
         isGranted = granted
         isDatabaseMissing = missing
+        let refused = Set(ProtectedFolder.allCases.filter {
+            ($0 == .notificationCenter ? result : Self.probe($0.probe)) == .denied
+        })
+        if refused != self.refused { self.refused = refused }
+        stillRefused.formIntersection(refused)
         if result == .denied {
             // Only for the side effect of appearing in the list.
             _ = Self.probe(Self.registrationProbe)
         }
+    }
+
+    /// Asks for one folder, when macOS refuses it and lets it be chosen. Whether Karui
+    /// can read it now.
+    func ask(for folder: ProtectedFolder) -> Bool {
+        refresh()
+        guard refused.contains(folder) else { return true }
+        guard ProtectedFolder.canBeChosen, folder.choose() else { return false }
+        refresh()
+        let isOpen = !refused.contains(folder)
+        if !isOpen { stillRefused.insert(folder) }
+        SafeDiagnosticLog.shared.record("access: \(folder.rawValue) chosen, \(isOpen ? "readable" : "still refused")")
+        return isOpen
     }
 
     /// Quits Notification Center's process, which launchd starts again at once with a
