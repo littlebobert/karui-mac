@@ -12,6 +12,7 @@
 "Full Disk Access is off" = "フルディスクアクセスがオフです";
 "Karui reads Notification Center's database to find where each notification opens. macOS keeps that database behind Full Disk Access." = "Karuiは通知センターのデータベースを読み、各通知の開き先を調べます。macOSはこのデータベースをフルディスクアクセスで保護しています。";
 "Karui reads Notification Center's database to find where each notification opens. macOS keeps that database behind Full Disk Access and offers no prompt for it: in System Settings, press + under the list, choose Karui, and turn it on." = "Karuiは通知センターのデータベースを読み、各通知の開き先を調べます。macOSはこのデータベースをフルディスクアクセスで保護していて、許可を求めるダイアログはありません。システム設定でリストの下の「+」を押してKaruiを選び、オンにしてください。";
+"Karui reads Notification Center's database to find where each notification opens. macOS keeps that database behind Full Disk Access and offers no prompt for it: in System Settings, press + under the list and choose Karui. Then choose Bypass System Protections, click OK for each item, and choose Turn On Full Disk Access. Choose Folders isn't enough, because it doesn't reach that database." = "Karuiは通知センターのデータベースを読み、各通知の開き先を調べます。macOSはこのデータベースをフルディスクアクセスで保護していて、許可を求めるダイアログはありません。システム設定でリストの下の「+」を押してKaruiを選びます。続いて「システム保護を無視」を選び、各項目の「OK」を押してから「フルディスクアクセスをオンにする」を押してください。「フォルダを選択」では、このデータベースを読めません。";
 "Show Karui in Finder" = "FinderでKaruiを表示";
 "Quit and Reopen Karui" = "Karuiを終了して開き直す";
 "Links found" = "見つかったリンク";

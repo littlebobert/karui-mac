@@ -83,6 +83,16 @@ final class FullDiskAccess {
         notificationCenterRestart = .failed
     }
 
+    /// How to turn it on. From macOS 27.3, System Settings offers chosen folders first.
+    /// They don't reach Notification Center's database, which is another app's data.
+    static var instructions: String {
+        if #available(macOS 27.3, *) {
+            L10n.string("Karui reads Notification Center's database to find where each notification opens. macOS keeps that database behind Full Disk Access and offers no prompt for it: in System Settings, press + under the list and choose Karui. Then choose Bypass System Protections, click OK for each item, and choose Turn On Full Disk Access. Choose Folders isn't enough, because it doesn't reach that database.")
+        } else {
+            L10n.string("Karui reads Notification Center's database to find where each notification opens. macOS keeps that database behind Full Disk Access and offers no prompt for it: in System Settings, press + under the list, choose Karui, and turn it on.")
+        }
+    }
+
     func openSystemSettings() {
         hasOpenedSystemSettings = true
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)

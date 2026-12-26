@@ -193,7 +193,9 @@ struct SettingsView: View {
                     L10n.string("Status"),
                     value: coordinator.fullDiskAccess.isGranted ? L10n.string("On") : L10n.string("Off")
                 )
-                Text(L10n.string("Karui reads Notification Center's database to find where each notification opens. macOS keeps that database behind Full Disk Access."))
+                Text(coordinator.fullDiskAccess.isGranted
+                    ? L10n.string("Karui reads Notification Center's database to find where each notification opens. macOS keeps that database behind Full Disk Access.")
+                    : FullDiskAccess.instructions)
                     .foregroundStyle(.secondary)
                 Button(L10n.string("Open System Settings")) {
                     coordinator.fullDiskAccess.openSystemSettings()

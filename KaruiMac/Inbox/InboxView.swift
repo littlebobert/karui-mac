@@ -497,7 +497,7 @@ private struct FullDiskAccessCard: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(L10n.string("Full Disk Access is off"))
                         .font(.headline)
-                    Text(L10n.string("Karui reads Notification Center's database to find where each notification opens. macOS keeps that database behind Full Disk Access and offers no prompt for it: in System Settings, press + under the list, choose Karui, and turn it on."))
+                    Text(FullDiskAccess.instructions)
                     HStack {
                         Button(L10n.string("Open System Settings")) {
                             fullDiskAccess.openSystemSettings()

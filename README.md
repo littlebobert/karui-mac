@@ -28,7 +28,7 @@ Requires Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ## Required permissions
 
-- **Full Disk Access** — macOS keeps Notification Center's database behind it. There is no prompt, and macOS does not list an app whose reads it refused: in System Settings → Privacy & Security → Full Disk Access, press + and choose Karui.
+- **Full Disk Access** — macOS keeps Notification Center's database behind it. There is no prompt, and macOS does not list an app whose reads it refused: in System Settings → Privacy & Security → Full Disk Access, press + and choose Karui. On macOS 27.3 or later, then choose *Bypass System Protections*: *Choose Folders* doesn't cover another app's group container, which is where that database is.
 
 ## What it reads
 
@@ -38,6 +38,7 @@ Only what it needs to build a link, and only for the apps it knows:
 - Spark's mail database, to find the email a notification is about, and two of Spark's own marks on it: whether it carries an unsubscribe header, and whether its sender is new to the person. Not the email's text. From the account's settings it reads the address and nothing else.
 - Slack's notification log and saved workspace list, for the channel and the workspace's address.
 - Messages' database, for who is in the conversation.
+- macOS's Focus files, for which Focus is on.
 
 With *Leave out what you've opened in Safari* on (off by default), also Safari's history: see [Daily Picks](#daily-picks).
 
