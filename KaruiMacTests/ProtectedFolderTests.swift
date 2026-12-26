@@ -30,4 +30,11 @@ final class ProtectedFolderTests: XCTestCase {
         XCTAssertNil(SetupNudge.folderStep(refused: [], dismissed: []))
         XCTAssertNil(SetupNudge.folderStep(refused: [.notificationCenter, .safari], dismissed: []))
     }
+
+    /// The card about Daily Picks waits for the other steps, and Not Now hides it.
+    func testDailyPicksComesLast() {
+        XCTAssertEqual(SetupNudge.next(of: [.sendToIPhone, .openedPicks], dismissed: []), .sendToIPhone)
+        XCTAssertEqual(SetupNudge.next(of: [.sendToIPhone, .openedPicks], dismissed: ["sendToIPhone"]), .openedPicks)
+        XCTAssertNil(SetupNudge.next(of: [.openedPicks], dismissed: ["openedPicks"]))
+    }
 }

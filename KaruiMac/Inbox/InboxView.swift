@@ -29,6 +29,10 @@ struct InboxView: View {
                         coordinator.settings.asksIPhoneToSort = true
                         coordinator.setupNudge.forcedStep = nil
                     },
+                    onShareOpenedPicks: {
+                        coordinator.turnOnSharingOpenedPicks()
+                        coordinator.setupNudge.forcedStep = nil
+                    },
                     onDismiss: { coordinator.setupNudge.dismiss(step) }
                 )
                 .padding([.horizontal, .top], 16)

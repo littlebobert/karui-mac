@@ -274,3 +274,7 @@
 "macOS still won’t let Karui read a folder you allowed. Full Disk Access lets it read them all: press + under the list, choose Karui, then Bypass System Protections." = "許可したフォルダを、Karuiがまだ読めません。フルディスクアクセスを使うとすべて読めるようになります。リストの下の「+」を押してKaruiを選び、「システム保護を無視」を選んでください。";
 "Notification Center" = "通知センター";
 "Messages" = "メッセージ";
+
+/* Daily Picks, in the inbox */
+"Skip what you’ve already seen" = "見たものを除く";
+"Daily Picks is on in Karui on your iPhone. This Mac can leave out events and stories you’ve already opened in Safari. It tells your iPhone only which of those you’ve opened, and the rest of your history stays here." = "iPhoneのKaruiで「今日のおすすめ」がオンになっています。このMacは、Safariですでに開いたイベントや記事を除くことができます。iPhoneに伝わるのは、その中で開いたものだけです。それ以外の閲覧履歴がこのMacから出ることはありません。";

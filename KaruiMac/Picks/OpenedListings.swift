@@ -2,6 +2,7 @@ import CloudKit
 import Foundation
 import KaruiLinkKit
 import KaruiPicks
+import Observation
 
 /// Helps Daily Picks on the iPhone leave out what the person has already opened. An
 /// iPhone can't see Safari's history; this Mac can, so it reads the same public listings
@@ -9,13 +10,21 @@ import KaruiPicks
 /// opened (`DailyPicksRecordSchema`). Nothing else of the history leaves the Mac. Off
 /// until the person turns it on, and idle while Daily Picks is off on the iPhone.
 @MainActor
+@Observable
 final class OpenedListings {
     /// Often enough that a list made overnight knows about the evening.
     static let interval: Duration = .seconds(60 * 60)
+    /// How often coming back to Karui looks again for Daily Picks on the iPhone.
+    static let checkInterval: TimeInterval = 10 * 60
 
-    private let settings: AppSettings
-    private let database: CKDatabase?
-    private var task: Task<Void, Never>?
+    /// Whether Daily Picks is on on the iPhone, for the inbox's card about the switch.
+    /// False until it's known, and not looked for once the switch is on.
+    private(set) var isOnOnIPhone = false
+
+    @ObservationIgnored private let settings: AppSettings
+    @ObservationIgnored private let database: CKDatabase?
+    @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var checkedAt: Date?
 
     init(
         settings: AppSettings,
@@ -57,6 +66,21 @@ final class OpenedListings {
         }
     }
 
+    /// Looks for the listings the iPhone sends while Daily Picks is on there. Without an
+    /// answer, as offline, what was known stands.
+    func checkIPhone(now: Date = .now) async {
+        guard let database, !settings.sharesOpenedPicks,
+              checkedAt.map({ now.timeIntervalSince($0) >= Self.checkInterval }) ?? true else { return }
+        checkedAt = now
+        do {
+            let isOn = try await fetchSources(from: database) != nil
+            if isOn != isOnOnIPhone { isOnOnIPhone = isOn }
+        } catch {
+            checkedAt = nil
+            SafeDiagnosticLog.shared.record("picks: looking for Daily Picks on the iPhone failed: \(error.localizedDescription)")
+        }
+    }
+
     private func send(now: Date = .now) async {
         guard let database, let sources = await sources(from: database) else { return }
         let candidates = await PickFinder.listings(sources, now: now).candidates
@@ -81,13 +105,19 @@ final class OpenedListings {
     /// The listings the iPhone reads; nil while Daily Picks is off there.
     private func sources(from database: CKDatabase) async -> PickSources? {
         do {
+            return try await fetchSources(from: database)
+        } catch {
+            SafeDiagnosticLog.shared.record("picks: reading the iPhone’s listings failed: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    private func fetchSources(from database: CKDatabase) async throws -> PickSources? {
+        do {
             let record = try await database.record(for: CKRecord.ID(recordName: DailyPicksRecordSchema.sourcesRecordName))
             guard let text = record.encryptedValues[DailyPicksRecordSchema.sources] as? String else { return nil }
             return try? JSONDecoder().decode(PickAddresses.self, from: Data(text.utf8)).sources
         } catch let error as CKError where error.code == .unknownItem {
-            return nil
-        } catch {
-            SafeDiagnosticLog.shared.record("picks: reading the iPhone’s listings failed: \(error.localizedDescription)")
             return nil
         }
     }

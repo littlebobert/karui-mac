@@ -214,6 +214,16 @@ final class AppCoordinator {
         }
     }
 
+    /// From the inbox's card: the folder first, so canceling leaves the switch off and
+    /// the card where it is.
+    func turnOnSharingOpenedPicks() {
+        Task {
+            if ProtectedFolder.canBeChosen, !fullDiskAccess.ask(for: .safari) { return }
+            settings.sharesOpenedPicks = true
+            openedListings.settingChanged()
+        }
+    }
+
     /// Leaving out what was opened in Safari needs its history: asked for as the
     /// switch goes on, which goes back off if the person cancels.
     func sharesOpenedPicksChanged() {
@@ -490,13 +500,16 @@ final class AppCoordinator {
         let nudge = setupNudge
         let name = settings.secondOpinionShortcutName
         Task { await nudge.refreshShortcut(name: name) }
+        let openedListings = openedListings
+        Task { await openedListings.checkIPhone() }
     }
 
     var setupStep: SetupNudge.Step? {
         guard !DemoMode.isActive else { return nil }
         return setupNudge.step(
             settings: settings, sorting: sortingSettings, canSort: canSortHere,
-            refused: ProtectedFolder.canBeChosen ? fullDiskAccess.refused : []
+            refused: ProtectedFolder.canBeChosen ? fullDiskAccess.refused : [],
+            picksAreOn: openedListings.isOnOnIPhone
         )
     }
 

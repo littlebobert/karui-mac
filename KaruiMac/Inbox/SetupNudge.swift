@@ -29,6 +29,9 @@ final class SetupNudge {
         /// during (`MacRepost`). Gone once the Focus files show one does; when they
         /// can't be read, offered once, until Not Now.
         case focusAllowsKarui
+        /// Daily Picks is on on the iPhone, and this Mac could leave out what was
+        /// already opened in Safari.
+        case openedPicks
     }
 
     /// Focus in System Settings, where the Focus's allowed apps are.
@@ -48,7 +51,7 @@ final class SetupNudge {
 
     /// The first step still missing and not put off. A sorting step put off doesn't
     /// keep the Focus reminder from showing after it.
-    func step(settings: AppSettings, sorting: SortingSettingsStore, canSort: Bool, refused: Set<ProtectedFolder> = []) -> Step? {
+    func step(settings: AppSettings, sorting: SortingSettingsStore, canSort: Bool, refused: Set<ProtectedFolder> = [], picksAreOn: Bool = false) -> Step? {
         if let forcedStep { return forcedStep }
         if let folder = Self.folderStep(refused: refused, dismissed: dismissed) { return folder }
         guard sorting.hasChecked else { return nil }
@@ -67,7 +70,12 @@ final class SetupNudge {
                 steps.append(.focusAllowsKarui)
             }
         }
-        return steps.first { !dismissed.contains($0.rawValue) }
+        if picksAreOn, !settings.sharesOpenedPicks { steps.append(.openedPicks) }
+        return Self.next(of: steps, dismissed: dismissed)
+    }
+
+    static func next(of steps: [Step], dismissed: Set<String>) -> Step? {
+        steps.first { !dismissed.contains($0.rawValue) }
     }
 
     /// The next folder to ask for. Notification Center's has a card of its own, which
@@ -110,6 +118,7 @@ struct SetupNudgeCard: View {
     let step: SetupNudge.Step
     let onAllow: (ProtectedFolder) -> Void
     let onTurnOnSending: () -> Void
+    let onShareOpenedPicks: () -> Void
     let onDismiss: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Toggled once as each step appears: its icon bounces, once, to draw the eye.
@@ -147,6 +156,8 @@ struct SetupNudgeCard: View {
                             }
                         case .sendToIPhone:
                             Button(L10n.string("Turn On"), action: onTurnOnSending)
+                        case .openedPicks:
+                            Button(L10n.string("Turn On"), action: onShareOpenedPicks)
                         case .focusAllowsKarui:
                             // Done or not shows only once the Focus files change, so going
                             // to do it counts as done.
@@ -174,6 +185,7 @@ struct SetupNudgeCard: View {
         case .secondOpinionShortcut: "cloud"
         case .sendToIPhone: "arrow.up.forward.app"
         case .focusAllowsKarui: "moon.fill"
+        case .openedPicks: "bookmark.square"
         }
     }
 
@@ -185,6 +197,7 @@ struct SetupNudgeCard: View {
         case .secondOpinionShortcut: L10n.string("Add the Private Cloud Sorting Shortcut")
         case .sendToIPhone: L10n.string("Get notifications only this Mac received on your iPhone")
         case .focusAllowsKarui: L10n.string("Let Karui’s banners through your Focus")
+        case .openedPicks: L10n.string("Skip what you’ve already seen")
         }
     }
 
@@ -202,6 +215,8 @@ struct SetupNudgeCard: View {
             L10n.string("When your iPhone never got a notification, this Mac can send it there, already sorted and end-to-end encrypted, so it shows in History and alerts you if it’s Important.")
         case .focusAllowsKarui:
             L10n.string("The Focus you use with Karui on your iPhone is shared with this Mac, and keeps Karui’s banners here in Notification Center. In Focus settings, open that Focus and add Karui to its allowed apps.")
+        case .openedPicks:
+            L10n.string("Daily Picks is on in Karui on your iPhone. This Mac can leave out events and stories you’ve already opened in Safari. It tells your iPhone only which of those you’ve opened, and the rest of your history stays here.")
         }
     }
 }
