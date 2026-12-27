@@ -119,22 +119,44 @@ public enum PickFinder {
 
     /// The choices with the start of their articles, opened from this device like any
     /// page. Only for the few suggested: no site hears about the rest.
-    static func withArticles(_ choices: [PickQuestion.Choice]) async -> [PickQuestion.Choice] {
+    static func withArticles(_ choices: [PickQuestion.Choice], page: @escaping @Sendable (URL) async -> String?) async -> [PickQuestion.Choice] {
         await withTaskGroup(of: (Int, String?).self) { group in
             for (index, choice) in choices.enumerated() {
                 guard let url = choice.candidate.articleURL else { continue }
-                group.addTask {
-                    var request = URLRequest(url: url, timeoutInterval: 10)
-                    request.setValue("text/html", forHTTPHeaderField: "Accept")
-                    guard let (data, response) = try? await session.data(for: request), data.count < mostBytes,
-                          (response as? HTTPURLResponse)?.statusCode == 200, response.mimeType?.contains("html") == true else { return (index, nil) }
-                    return (index, ArticleText.summary(ofHTML: String(decoding: data, as: UTF8.self)))
-                }
+                group.addTask { (index, await page(url).flatMap(ArticleText.summary(ofHTML:))) }
             }
             var choices = choices
             for await (index, text) in group where text != nil { choices[index].candidate.detail = text }
             return choices
         }
+    }
+
+    /// The events with how many are going, without the full ones and those nearly nobody
+    /// is going to (`EventAttendance`). Like the articles, only the few suggested are opened.
+    static func withAttendance(_ choices: [PickQuestion.Choice], now: Date, page: @escaping @Sendable (URL) async -> String?) async -> [PickQuestion.Choice] {
+        let found = await withTaskGroup(of: (Int, EventAttendance?).self) { group in
+            for (index, choice) in choices.enumerated() where choice.candidate.kind == .event && EventPage.isReadable(choice.candidate.url) {
+                let url = choice.candidate.url
+                group.addTask { (index, await page(url).flatMap { EventPage.attendance(inHTML: $0, url: url) }) }
+            }
+            return await group.reduce(into: [Int: EventAttendance]()) { $0[$1.0] = $1.1 }
+        }
+        return choices.enumerated().compactMap { index, choice in
+            guard let attendance = found[index] else { return choice }
+            var choice = choice
+            choice.candidate.going = attendance.going
+            let skip = attendance.isReasonToSkip(startsAt: choice.candidate.startsAt, now: now, timeZone: choice.candidate.timeZone)
+            return skip ? nil : choice
+        }
+    }
+
+    /// A web page, asked for as any reader would. Nil for anything else.
+    public static func page(at url: URL) async -> String? {
+        var request = URLRequest(url: url, timeoutInterval: 10)
+        request.setValue("text/html", forHTTPHeaderField: "Accept")
+        guard let (data, response) = try? await session.data(for: request), data.count < mostBytes,
+              (response as? HTTPURLResponse)?.statusCode == 200, response.mimeType?.contains("html") == true else { return nil }
+        return String(decoding: data, as: UTF8.self)
     }
 
     // MARK: Asking
@@ -144,6 +166,7 @@ public enum PickFinder {
     public static func choose(
         from candidates: [PickCandidate], taste: PickQuestion.Taste, language: String, now: Date,
         log: @escaping @Sendable (String) -> Void = { _ in },
+        page: @escaping @Sendable (URL) async -> String? = { await PickFinder.page(at: $0) },
         ask: @escaping @Sendable (String) async -> PickAnswer
     ) async -> Result<[PickQuestion.Choice], PickProblem> {
         // What they like is taken apart first, once for both kinds. Its answer now and then
@@ -173,11 +196,13 @@ public enum PickFinder {
             guard !choices.isEmpty else { return .success([]) }
             // The picks alone are asked about again: unchecked, near misses get through. A
             // story's title often doesn't say what it is, so its article is read first.
-            let suggested = await withArticles(choices)
+            let suggested = await withArticles(withAttendance(choices, now: now, page: page), page: page)
+            if suggested.count < choices.count { log("picks: \(choices.count - suggested.count) events left out as full or nearly empty") }
+            guard !suggested.isEmpty else { return .success([]) }
             let second = await ask(PickQuestion.checkPrompt(suggested, likes: likes, taste: taste, language: language))
             guard case .answered(let answer) = second else { return .failure(problem(in: second)) }
             guard let passed = PickQuestion.passed(suggested, likes: likes, answer: answer) else { return .failure(.noAnswer) }
-            log("picks: \(passed.count) of \(choices.count) \(kind.rawValue) picks passed the check")
+            log("picks: \(passed.count) of \(suggested.count) \(kind.rawValue) picks passed the check")
             return .success(Array(passed.prefix(PickQuestion.most)))
         }
         async let events = choose(.event)

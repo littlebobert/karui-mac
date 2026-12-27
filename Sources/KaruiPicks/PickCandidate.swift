@@ -19,6 +19,8 @@ public struct PickCandidate: Codable, Equatable, Identifiable, Sendable {
     public var detail: String?
     /// The calendar's name, or a story's points and comments.
     public var source: String
+    /// How many had signed up for an event when it was picked. Nil when its page doesn't say.
+    public var going: Int?
 
     public var timeZone: TimeZone { timeZoneID.flatMap(TimeZone.init(identifier:)) ?? .current }
 

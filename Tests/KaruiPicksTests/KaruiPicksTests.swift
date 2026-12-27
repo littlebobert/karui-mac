@@ -191,6 +191,75 @@ final class KaruiPicksTests: XCTestCase {
         XCTAssertNil(ArticleText.summary(ofHTML: "%PDF"))
     }
 
+    private func page(_ json: String) -> String {
+        #"<html><script id="__NEXT_DATA__" type="application/json" crossorigin="anonymous">{"props":{"pageProps":"# + json + "}}</script></html>"
+    }
+
+    private func luma(_ guests: Int, shown: Bool = true, registration: String = "open") -> String {
+        page(#"{"initialData":{"data":{"guest_count":\#(guests),"sold_out":false,"registration_availability":"\#(registration)","event":{"show_guest_list":\#(shown)}}}}"#)
+    }
+
+    func testEventPages() {
+        let url = URL(string: "https://luma.com/abc?tk=1")!
+        XCTAssertEqual(EventPage.attendance(inHTML: luma(24), url: url), .init(going: 24, isFull: false))
+        XCTAssertEqual(EventPage.attendance(inHTML: luma(0), url: url), .init(going: 0, isFull: false))
+        // Hidden isn't empty.
+        XCTAssertEqual(EventPage.attendance(inHTML: luma(0, shown: false), url: url), .init(going: nil, isFull: false))
+        XCTAssertEqual(EventPage.attendance(inHTML: luma(32, registration: "waitlist"), url: url), .init(going: 32, isFull: true))
+        let meetup = URL(string: "https://www.meetup.com/ja-JP/some-group/events/123/")!
+        func meetupPage(_ going: Int, most: Int) -> String {
+            page(#"{"__APOLLO_STATE__":{"Event:9":{"going":{"totalCount":50}},"Event:123":{"maxTickets":\#(most),"rsvps({\"filter\":{\"rsvpStatus\":[\"WAITLIST\"]}})":{"totalCount":7},"rsvps({\"filter\":{\"rsvpStatus\":[\"YES\"]}})":{"totalCount":\#(going)}}}}"#)
+        }
+        XCTAssertEqual(EventPage.attendance(inHTML: meetupPage(15, most: 0), url: meetup), .init(going: 15, isFull: false))
+        XCTAssertEqual(EventPage.attendance(inHTML: meetupPage(1, most: 3), url: meetup), .init(going: 1, isFull: false))
+        XCTAssertEqual(EventPage.attendance(inHTML: meetupPage(3, most: 3), url: meetup), .init(going: 3, isFull: true))
+        // A page that changed, or isn't an event's, says nothing.
+        XCTAssertNil(EventPage.attendance(inHTML: "<html></html>", url: url))
+        XCTAssertNil(EventPage.attendance(inHTML: page("{}"), url: meetup))
+        XCTAssertFalse(EventPage.isReadable(URL(string: "https://www.meetup.com/some-group/")!))
+        XCTAssertFalse(EventPage.isReadable(URL(string: "https://example.com/events/1")!))
+    }
+
+    func testNearlyEmptyIsOnlyForTodayAndTomorrow() {
+        let tokyo = TimeZone(identifier: "Asia/Tokyo")!
+        // 2 in the morning on the 27th in Tokyo, still the 26th in UTC.
+        let night = ISO8601DateFormatter().date(from: "2026-12-26T17:00:00Z")!
+        func skips(_ going: Int?, full: Bool = false, _ start: String) -> Bool {
+            EventAttendance(going: going, isFull: full).isReasonToSkip(startsAt: ISO8601DateFormatter().date(from: start), now: night, timeZone: tokyo)
+        }
+        XCTAssertTrue(skips(1, "2026-12-27T19:00:00+09:00"))
+        XCTAssertTrue(skips(2, "2026-12-28T23:00:00+09:00"))
+        XCTAssertFalse(skips(1, "2026-12-29T00:00:00+09:00"))
+        XCTAssertFalse(skips(3, "2026-12-27T19:00:00+09:00"))
+        XCTAssertFalse(skips(nil, "2026-12-27T19:00:00+09:00"))
+        XCTAssertTrue(skips(40, full: true, "2027-01-20T19:00:00+09:00"))
+    }
+
+    func testEventsAreCheckedForGuests() async {
+        func event(_ id: String) -> PickCandidate {
+            PickCandidate(id: id, kind: .event, title: "Event \(id)", url: URL(string: "https://luma.com/\(id)")!, startsAt: now.addingTimeInterval(3_600), source: "Luma")
+        }
+        let pages = ["empty": luma(1), "full": luma(30, registration: "waitlist"), "busy": luma(12), "hidden": luma(0, shown: false)]
+        let events = ["empty", "full", "busy", "hidden", "unread"].map(event)
+        let choices = events.map { PickQuestion.Choice(candidate: $0, reason: "") }
+        let kept = await PickFinder.withAttendance(choices, now: now) { pages[$0.lastPathComponent] }
+        XCTAssertEqual(kept.map(\.candidate.id), ["busy", "hidden", "unread"])
+        XCTAssertEqual(kept.map(\.candidate.going), [12, nil, nil])
+        // With none left, there's nothing to check, and that isn't a failure.
+        let asked = Counter()
+        let answer = await PickFinder.choose(
+            from: [events[0]], taste: .init(likes: "events", dislikes: ""), language: "English", now: now, page: { pages[$0.lastPathComponent] }
+        ) { _ in
+            await asked.add()
+            return .answered(await asked.count == 1 ? #"{"likes":[{"like":"events","must":["event"]}]}"# : #"{"picks":[{"number":1,"title":"Event empty"}]}"#)
+        }
+        XCTAssertEqual(try? answer.get(), [])
+        let count = await asked.count
+        XCTAssertEqual(count, 2)
+        // A list saved before the count was read still opens.
+        XCTAssertNil(try JSONDecoder().decode(PickCandidate.self, from: Data(#"{"id":"a","kind":"event","title":"A","url":"https://a.b","source":""}"#.utf8)).going)
+    }
+
     func testStoriesAndChoices() throws {
         let data = Data(#"{"hits":[{"objectID":"1","title":"One","url":"https://a.com","points":50,"num_comments":3},{"objectID":"2","title":"Ask HN","url":null,"points":1,"num_comments":0},{"objectID":"x","title":"Bad"},{"objectID":"3","title":"Odd","url":"javascript:alert(1)"}]}"#.utf8)
         let stories = HackerNewsFeed.stories(in: data)
