@@ -1013,10 +1013,13 @@ final class Inbox {
         store?.save(removed)
     }
 
-    func setTranslation(_ translation: NotificationTranslation, id: String) {
-        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
-        items[index].translation = translation
-        persist([id])
+    /// By the notification rather than its ID, which a newer one may have taken while
+    /// this was being translated.
+    func setTranslation(_ translation: NotificationTranslation, for key: MacTranslations.Key) {
+        for index in items.indices where MacTranslations.Key(items[index]) == key {
+            items[index].translation = translation
+            persist([items[index].id])
+        }
     }
 
     func setMacVerdict(_ verdict: MacVerdict, id: String) {
