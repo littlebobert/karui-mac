@@ -162,9 +162,10 @@ public enum PickFinder {
     // MARK: Asking
 
     /// Events and stories chosen side by side: five requests as a rule. A failure only
-    /// when it left nothing to show.
+    /// when it left nothing to show. The city is where they'd go to an event a story
+    /// invites them to; with none chosen, no story does.
     public static func choose(
-        from candidates: [PickCandidate], taste: PickQuestion.Taste, language: String, now: Date,
+        from candidates: [PickCandidate], taste: PickQuestion.Taste, city: CalendarFeed.City?, language: String, now: Date,
         log: @escaping @Sendable (String) -> Void = { _ in },
         page: @escaping @Sendable (URL) async -> String? = { await PickFinder.page(at: $0) },
         ask: @escaping @Sendable (String) async -> PickAnswer
@@ -190,7 +191,7 @@ public enum PickFinder {
             let candidates = candidates.filter { $0.kind == kind }
             guard !candidates.isEmpty else { return .success([]) }
             let question = PickQuestion(candidates: candidates)
-            let first = await ask(question.prompt(kind: kind, taste: taste, language: language, now: now))
+            let first = await ask(question.prompt(kind: kind, taste: taste, city: city?.name, language: language, now: now))
             guard case .answered(let text) = first else { return .failure(problem(in: first)) }
             guard let choices = question.choices(from: text) else { return .failure(.noAnswer) }
             guard !choices.isEmpty else { return .success([]) }
@@ -199,7 +200,7 @@ public enum PickFinder {
             let suggested = await withArticles(withAttendance(choices, now: now, page: page), page: page)
             if suggested.count < choices.count { log("picks: \(choices.count - suggested.count) events left out as full or nearly empty") }
             guard !suggested.isEmpty else { return .success([]) }
-            let second = await ask(PickQuestion.checkPrompt(suggested, likes: likes, taste: taste, language: language))
+            let second = await ask(PickQuestion.checkPrompt(suggested, likes: likes, taste: taste, city: city?.name, language: language))
             guard case .answered(let answer) = second else { return .failure(problem(in: second)) }
             guard let passed = PickQuestion.passed(suggested, likes: likes, answer: answer) else { return .failure(.noAnswer) }
             log("picks: \(passed.count) of \(suggested.count) \(kind.rawValue) picks passed the check")

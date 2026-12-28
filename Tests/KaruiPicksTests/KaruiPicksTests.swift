@@ -88,7 +88,7 @@ final class KaruiPicksTests: XCTestCase {
                                   startsAt: ISO8601DateFormatter().date(from: "2027-01-16T19:00:00Z"), source: "Luma")
         event.timeZoneID = "Europe/London"
         let prompt = PickQuestion(candidates: [event]).prompt(
-            kind: .event, taste: .init(likes: "quizzes", dislikes: ""), language: "English", now: now, timeZone: tokyo)
+            kind: .event, taste: .init(likes: "quizzes", dislikes: ""), city: nil, language: "English", now: now, timeZone: tokyo)
         XCTAssertTrue(prompt.contains("Pub quiz | Sat Jan 16 19:00"), prompt)
     }
 
@@ -150,13 +150,13 @@ final class KaruiPicksTests: XCTestCase {
     func testChoosesInTwoQuestions() async {
         let candidates = ["Alpha", "Beta"].map { PickCandidate(id: $0, kind: .story, title: $0, url: URL(string: "https://a.b/\($0)")!, source: "") }
         let taste = PickQuestion.Taste(likes: "x", dislikes: "")
-        let chosen = await PickFinder.choose(from: candidates, taste: taste, language: "English", now: now) { prompt in
+        let chosen = await PickFinder.choose(from: candidates, taste: taste, city: nil, language: "English", now: now) { prompt in
             .answered(prompt.hasPrefix("Someone wrote what they like") ? #"{"likes":[{"like":"x","must":["x"]}]}"# : prompt.hasPrefix("You choose")
                 ? #"{"picks":[{"number":1,"title":"Alpha","reason":"a"},{"number":2,"title":"Beta","reason":"b"}]}"#
                 : #"{"checks":[{"number":1,"must":{"x":false}},{"number":2,"must":{"x":true},"reason":"Read"}]}"#)
         }
         XCTAssertEqual(try? chosen.get(), [.init(candidate: candidates[1], reason: "Read")])
-        let limited = await PickFinder.choose(from: candidates, taste: taste, language: "English", now: now) { _ in .failed(.limited) }
+        let limited = await PickFinder.choose(from: candidates, taste: taste, city: nil, language: "English", now: now) { _ in .failed(.limited) }
         XCTAssertEqual(limited, .failure(.limited))
     }
 
@@ -167,7 +167,7 @@ final class KaruiPicksTests: XCTestCase {
         // Asked again once, then given up.
         let candidate = PickCandidate(id: "a", kind: .story, title: "Alpha", url: URL(string: "https://a.b")!, source: "")
         let asked = Counter()
-        let answer = await PickFinder.choose(from: [candidate], taste: .init(likes: "x", dislikes: ""), language: "English", now: now) { _ in
+        let answer = await PickFinder.choose(from: [candidate], taste: .init(likes: "x", dislikes: ""), city: nil, language: "English", now: now) { _ in
             await asked.add()
             return .answered("?")
         }
@@ -248,7 +248,7 @@ final class KaruiPicksTests: XCTestCase {
         // With none left, there's nothing to check, and that isn't a failure.
         let asked = Counter()
         let answer = await PickFinder.choose(
-            from: [events[0]], taste: .init(likes: "events", dislikes: ""), language: "English", now: now, page: { pages[$0.lastPathComponent] }
+            from: [events[0]], taste: .init(likes: "events", dislikes: ""), city: nil, language: "English", now: now, page: { pages[$0.lastPathComponent] }
         ) { _ in
             await asked.add()
             return .answered(await asked.count == 1 ? #"{"likes":[{"like":"events","must":["event"]}]}"# : #"{"picks":[{"number":1,"title":"Event empty"}]}"#)
@@ -278,8 +278,44 @@ final class KaruiPicksTests: XCTestCase {
         XCTAssertEqual(PickQuestion.passed(both, likes: likes, answer: #"{"checks":[{"number":1,"must":{"speech AI":true},"unwanted":true}]}"#), [])
         XCTAssertEqual(PickQuestion.passed(both, likes: [likes[0]], answer: #"{"checks":[{"number":1,"must":{"model":true}},{"number":2}]}"#), [])
         XCTAssertNil(PickQuestion.passed(both, likes: likes, answer: "yes"))
-        let prompt = question.prompt(kind: .story, taste: .init(likes: "Swift", dislikes: "", liked: ["Old"]), language: "English", now: now)
+        let prompt = question.prompt(kind: .story, taste: .init(likes: "Swift", dislikes: "", liked: ["Old"]), city: "Tokyo", language: "English", now: now)
         XCTAssertTrue(prompt.contains("1. One | 50 points · 3 comments | a.com"))
         XCTAssertFalse(prompt.contains("What they don't want"))
+    }
+
+    func testAStoryCanInviteToAnEventOnlyInTheirCity() async {
+        let stories = ["Here", "Elsewhere", "Online", "Article"].map {
+            PickCandidate(id: $0, kind: .story, title: $0, url: URL(string: "https://a.b/\($0)")!, source: "")
+        }
+        let prompts = Prompts()
+        let answer = await PickFinder.choose(
+            from: stories, taste: .init(likes: "tech meetups", dislikes: ""), city: .init(id: "tokyo"), language: "English", now: now
+        ) { prompt in
+            await prompts.add(prompt)
+            return .answered(prompt.hasPrefix("Someone wrote what they like") ? #"{"likes":[{"like":"tech meetups","must":["tech"]}]}"# : prompt.hasPrefix("You choose")
+                ? #"{"picks":[{"number":1,"title":"Here"},{"number":2,"title":"Elsewhere"},{"number":3,"title":"Online"},{"number":4,"title":"Article"}]}"#
+                : #"{"checks":[{"number":1,"must":{"tech":true},"attend":"here"},{"number":2,"must":{"tech":true},"attend":"Elsewhere"},{"number":3,"must":{"tech":true},"attend":"online"},{"number":4,"must":{"tech":true},"attend":null}]}"#)
+        }
+        XCTAssertEqual((try? answer.get())?.map(\.candidate.id), ["Here", "Online", "Article"])
+        let asked = await prompts.all
+        XCTAssertTrue(asked[1].contains("held in person anywhere but Tokyo"))
+        XCTAssertTrue(asked[2].contains("in or right around Tokyo"))
+
+        let choice = PickQuestion.Choice(candidate: stories[0], reason: "")
+        XCTAssertEqual(PickQuestion.passed([choice], likes: [.init(name: "tech", musts: ["tech"])], answer: #"{"checks":[{"number":1,"attend":"in person","must":{"tech":true}}]}"#), [])
+
+        // Events come from the city's own calendars, so they aren't asked about it.
+        let event = PickCandidate(id: "e", kind: .event, title: "Meetup", url: URL(string: "https://a.b/e")!, source: "")
+        for (candidate, city) in [(event, "Tokyo"), (stories[0], nil)] {
+            let check = PickQuestion.checkPrompt([.init(candidate: candidate, reason: "")], likes: [], taste: .init(likes: "", dislikes: ""), city: city, language: "English")
+            XCTAssertEqual(check.contains("attend"), candidate.kind == .story)
+            XCTAssertFalse(check.contains("Tokyo"))
+            XCTAssertEqual(check.contains("wherever that is"), candidate.kind == .story)
+        }
+    }
+
+    private actor Prompts {
+        var all: [String] = []
+        func add(_ prompt: String) { all.append(prompt) }
     }
 }
