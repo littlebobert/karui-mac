@@ -67,7 +67,8 @@ public enum SourceAppRouter {
         Entry(appName: "Notion", url: "notion://", aliases: ["notion"]),
         // Universal links: the apps' own schemes are unconfirmed. Codex notifies as ChatGPT.
         Entry(appName: "ChatGPT", url: "https://chatgpt.com", aliases: ["chatgpt", "chat gpt", "codex"]),
-        Entry(appName: "Claude", url: "https://claude.ai", aliases: ["claude"]),
+        // The Claude app claims /new but not the bare site, which opened in Safari instead.
+        Entry(appName: "Claude", url: "https://claude.ai/new", aliases: ["claude"]),
         Entry(appName: "Google Calendar", url: "comgooglecalendar://", aliases: ["google calendar"]),
         Entry(appName: "Calendar", url: "calshow://", exactAliases: ["calendar", "apple calendar", "カレンダー", "캘린더", "kalender"]),
         Entry(appName: "Reminders", url: "x-apple-reminderkit://", aliases: ["reminders"], exactAliases: ["リマインダー", "미리 알림", "erinnerungen"]),
