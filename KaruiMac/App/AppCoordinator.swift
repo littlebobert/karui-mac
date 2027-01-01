@@ -19,6 +19,7 @@ final class AppCoordinator {
     private let harvesters = HarvesterRegistry(harvesters: [
         SparkHarvester(),
         SlackHarvester(),
+        DiscordHarvester(),
         MessagesHarvester()
     ])
     private let readWatcher = ReadWatcher()
@@ -794,7 +795,12 @@ final class AppCoordinator {
     }
 
     private func openLink(_ link: DeepLinkRecord, app: String) {
-        NSWorkspace.shared.open(app == KnownApp.slack.rawValue ? SlackLink.macURL(for: link.url) : link.url)
+        let url = switch KnownApp(rawValue: app) {
+        case .slack: SlackLink.macURL(for: link.url)
+        case .discord: DiscordLink.macURL(for: link.url)
+        default: link.url
+        }
+        NSWorkspace.shared.open(url)
     }
 
     private func openWithoutLink(_ item: Inbox.Item) {
@@ -980,10 +986,19 @@ final class AppCoordinator {
                     }
                 case .disappeared(let id):
                     // Cleared here, or removed by its app once read: seen either way.
-                    for harvested in await readWatcher.notificationDisappeared(id: id) {
-                        SafeDiagnosticLog.shared.record("read: \(harvested.link.app), notification gone")
-                        inbox.markRead(fingerprint: harvested.link.fingerprint)
-                        await sync.markRead(fingerprint: harvested.link.fingerprint)
+                    // Unless its app says otherwise, which Discord takes a moment to.
+                    let gone = await readWatcher.notificationDisappeared(id: id)
+                    guard !gone.isEmpty else { continue }
+                    Task {
+                        for harvested in gone {
+                            guard await harvesters.goneMeansRead(harvested) else {
+                                SafeDiagnosticLog.shared.record("read: \(harvested.link.app), cleared by the app itself, still unread")
+                                continue
+                            }
+                            SafeDiagnosticLog.shared.record("read: \(harvested.link.app), notification gone")
+                            inbox.markRead(fingerprint: harvested.link.fingerprint)
+                            await sync.markRead(fingerprint: harvested.link.fingerprint)
+                        }
                     }
                 }
             }

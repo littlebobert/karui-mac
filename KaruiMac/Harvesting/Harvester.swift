@@ -33,6 +33,14 @@ protocol NotificationHarvester: Sendable {
     /// Whether the item was read on this Mac; nil for another app's probe, or when
     /// the app's data can't say.
     func isRead(_ probe: ReadProbe) async -> Bool?
+    /// Whether a notification of this app's that just left Notification Center was
+    /// seen: cleared by the person, or taken away by its app once read. Not when the
+    /// app clears them all for reasons of its own.
+    func goneMeansRead(now: @Sendable () -> Date) async -> Bool
+}
+
+extension NotificationHarvester {
+    func goneMeansRead(now: @Sendable () -> Date) async -> Bool { true }
 }
 
 struct HarvesterRegistry: Sendable {
@@ -54,6 +62,13 @@ struct HarvesterRegistry: Sendable {
             if let answer = await harvester.isRead(probe) { return answer }
         }
         return nil
+    }
+
+    /// Whether a link's notification, just gone from Notification Center, was seen.
+    func goneMeansRead(_ harvested: HarvestedLink) async -> Bool {
+        let identifiers = KnownApp(rawValue: harvested.link.app)?.macBundleIdentifiers ?? []
+        guard let harvester = harvesters.first(where: { !$0.bundleIdentifiers.isDisjoint(with: identifiers) }) else { return true }
+        return await harvester.goneMeansRead(now: { Date() })
     }
 }
 

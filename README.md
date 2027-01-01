@@ -35,9 +35,10 @@ Requires Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 Only what it needs to build a link, and only for the apps it knows:
 
-- Notification Center's database, for notifications from Messages, Spark, and Slack. Other apps' notifications are never decoded.
+- Notification Center's database, for notifications from Messages, Spark, Slack, and Discord. Other apps' notifications are never decoded.
 - Spark's mail database, to find the email a notification is about, and two of Spark's own marks on it: whether it carries an unsubscribe header, and whether its sender is new to the person. Not the email's text. From the account's settings it reads the address and nothing else.
 - Slack's notification log and saved workspace list, for the channel and the workspace's address.
+- The end of Discord's log, for when Discord last loaded: it clears all its notifications then, which doesn't mean they were read. The link itself is in Discord's notification.
 - Messages' database, for who is in the conversation.
 - macOS's Focus files, for which Focus is on.
 
@@ -100,7 +101,7 @@ The Mac learns of the iPhone's verdicts and settings by CloudKit push (`MacSubsc
 
 ## Sorting on this Mac
 
-With macOS 26 or later and Apple Intelligence on, the Mac sorts each notification from Messages, Spark, and Slack as it arrives, with the iPhone's own settings and Apple's on-device model, so the inbox has a category at once (Settings → *Sort notifications on this Mac*, on by default). Nothing leaves the Mac to do it.
+With macOS 26 or later and Apple Intelligence on, the Mac sorts each notification from Messages, Spark, Slack, and Discord as it arrives, with the iPhone's own settings and Apple's on-device model, so the inbox has a category at once (Settings → *Sort notifications on this Mac*, on by default). Nothing leaves the Mac to do it.
 
 Its verdict shows until the iPhone's arrives. For a notification only the Mac received, the sort request carries it (`macCategory` and friends on the `Verdict` record), and the iPhone files it as is.
 

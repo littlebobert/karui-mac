@@ -21,6 +21,7 @@
 		12D8F0DC431BCF9639C2C9B3 /* SortRequestDuplicateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73B8142E2F0F2B2BE520A367 /* SortRequestDuplicateTests.swift */; };
 		133F9D8A73E4F90FCA00D6D1 /* AppLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04C7D2944D42D6C87AC633F7 /* AppLauncher.swift */; };
 		18AF9CECE12CAAAC2A3DFFED /* MacSubscriptionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A466BA192FC52183AF7B2275 /* MacSubscriptionsTests.swift */; };
+		20682BE9E3B23582BA3B243C /* DiscordHarvester.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D0EDA9EF78FA8A3DE66B627 /* DiscordHarvester.swift */; };
 		2203BD5E426CE758331C2D7E /* MacBulkMail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15D949E500EB6687C3AC4BFC /* MacBulkMail.swift */; };
 		23020A8966F305767CA6C564 /* DemoMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23A1E5BDB996F7E881DA0021 /* DemoMode.swift */; };
 		23AECE4A05A3D44584BEE2D3 /* GradingSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EB31EDB83CEFAEFEA31A984 /* GradingSession.swift */; };
@@ -117,6 +118,7 @@
 		EC932B572292FF35B7A48320 /* ProtectedFolder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1923A8244B65FDE01F3569E7 /* ProtectedFolder.swift */; };
 		F0994B4D99C5602707DEC703 /* SortingSettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 462569B5AE26FA4CCA644A6A /* SortingSettingsStore.swift */; };
 		F0AB815F18DBD4B665CAFB12 /* SortRequests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB6F536E917DE437D0754E1E /* SortRequests.swift */; };
+		F810848FC020BDF8C8427504 /* DiscordLinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC22F64948364F609BC70D9A /* DiscordLinkTests.swift */; };
 		FBE82467D9C78C35E9E44225 /* GradingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D5F9B22D74C389FFF17E5A /* GradingView.swift */; };
 /* End PBXBuildFile section */
 
@@ -154,6 +156,7 @@
 		32AAC47B5C7C54BBC67880D2 /* MacTranslationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacTranslationTests.swift; sourceTree = "<group>"; };
 		3512D9C41E3A8B7DC5C9EE71 /* MacRepost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRepost.swift; sourceTree = "<group>"; };
 		386034427C3144C595FAB30F /* RepeatedLinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepeatedLinkTests.swift; sourceTree = "<group>"; };
+		3D0EDA9EF78FA8A3DE66B627 /* DiscordHarvester.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscordHarvester.swift; sourceTree = "<group>"; };
 		45927B751C8797B05060174C /* RepeatedNotificationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepeatedNotificationTests.swift; sourceTree = "<group>"; };
 		462569B5AE26FA4CCA644A6A /* SortingSettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SortingSettingsStore.swift; sourceTree = "<group>"; };
 		4AFEE5886E1AF7735E855D1C /* karui-icon-bell.mp4 */ = {isa = PBXFileReference; path = "karui-icon-bell.mp4"; sourceTree = "<group>"; };
@@ -224,6 +227,7 @@
 		D93392F8F852EAF234D01396 /* GradingSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GradingSessionTests.swift; sourceTree = "<group>"; };
 		D9DB0CEFABAB3202FD7393E8 /* OpenedListings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenedListings.swift; sourceTree = "<group>"; };
 		DA731233B4D5A5ECA4611FD6 /* IPhoneSortingSettingsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPhoneSortingSettingsSection.swift; sourceTree = "<group>"; };
+		DC22F64948364F609BC70D9A /* DiscordLinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscordLinkTests.swift; sourceTree = "<group>"; };
 		DCAC8A91CAFED37ADAB0ECAC /* SameLinkMergeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SameLinkMergeTests.swift; sourceTree = "<group>"; };
 		DCEF4FFA16857809BDC5619D /* SentReplies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SentReplies.swift; sourceTree = "<group>"; };
 		DD78E6FA806C0CC6D07E2BEF /* SyncStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncStatus.swift; sourceTree = "<group>"; };
@@ -264,6 +268,7 @@
 				F7155415284D1904A633919F /* BannerLedgerTests.swift */,
 				9D7080A0C5A607661FAD0580 /* BulkMailTests.swift */,
 				17304FF1E3D049F3C656DA86 /* CorrespondentTests.swift */,
+				DC22F64948364F609BC70D9A /* DiscordLinkTests.swift */,
 				1A3066717246024A3B01600D /* GradingInboxTests.swift */,
 				D93392F8F852EAF234D01396 /* GradingSessionTests.swift */,
 				5F8A8E24AC672721C575D699 /* HeldReleaseTests.swift */,
@@ -361,6 +366,7 @@
 		816B0FF06B203EE1220A5BE1 /* Harvesting */ = {
 			isa = PBXGroup;
 			children = (
+				3D0EDA9EF78FA8A3DE66B627 /* DiscordHarvester.swift */,
 				B8640EA18112E9AC366300AA /* Harvester.swift */,
 				ECAB38C530C9D9906723AA6A /* MessagesConversationFinder.swift */,
 				9789D39272AA5E1B1CC4C22B /* MessagesHarvester.swift */,
@@ -617,6 +623,7 @@
 				8DEB9C643FA7D9081602AD21 /* CorrespondentSync.swift in Sources */,
 				29D7C805F698B12B4188AB8B /* DeepLinkSync.swift in Sources */,
 				23020A8966F305767CA6C564 /* DemoMode.swift in Sources */,
+				20682BE9E3B23582BA3B243C /* DiscordHarvester.swift in Sources */,
 				450373E70A90D9E47C01B39A /* FullDiskAccess.swift in Sources */,
 				23AECE4A05A3D44584BEE2D3 /* GradingSession.swift in Sources */,
 				FBE82467D9C78C35E9E44225 /* GradingView.swift in Sources */,
@@ -675,6 +682,7 @@
 				77B148C4D7C5DD31C9CA680B /* BannerLedgerTests.swift in Sources */,
 				4203F50404A07C2E37E2F0DC /* BulkMailTests.swift in Sources */,
 				81CB8D99097C43010B9E2FC2 /* CorrespondentTests.swift in Sources */,
+				F810848FC020BDF8C8427504 /* DiscordLinkTests.swift in Sources */,
 				E4E619C8AAC03D14FAF3E999 /* GradingInboxTests.swift in Sources */,
 				84A5B0E3D233505DA98331E4 /* GradingSessionTests.swift in Sources */,
 				8588228878C40A8C5DE4AC48 /* HeldReleaseTests.swift in Sources */,

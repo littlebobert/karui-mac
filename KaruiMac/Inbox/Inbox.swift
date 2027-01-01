@@ -915,9 +915,9 @@ final class Inbox {
     }
 
     /// Apps whose link names one email (Spark: its message ID) or one post (Slack:
-    /// its timestamp). A Messages link opens the conversation, which two messages
+    /// its timestamp; Discord: its message ID). A Messages link opens the conversation, which two messages
     /// from the same person share.
-    static let linksNameOneItem: Set<KnownApp> = [.spark, .slack]
+    static let linksNameOneItem: Set<KnownApp> = [.spark, .slack, .discord]
 
     /// An iPhone stand-in and the Mac's own copy whose links open the same email or
     /// message are one notification, however differently each device cut its text:

@@ -41,13 +41,20 @@ actor CompanionPresence {
         record[CompanionRecordSchema.name] = Host.current().localizedName ?? "Mac"
         record[CompanionRecordSchema.appVersion] = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
         record[CompanionRecordSchema.lastSeenAt] = Date()
-        record[CompanionRecordSchema.apps] = KnownApp.allCases.map(\.rawValue)
+        record[CompanionRecordSchema.apps] = await Self.apps()
         do {
             _ = try await database.modifyRecords(saving: [record], deleting: [], savePolicy: .allKeys)
             SafeDiagnosticLog.shared.record("presence: announced")
         } catch {
             SafeDiagnosticLog.shared.record("presence: announce failed: \(error.localizedDescription)")
         }
+    }
+
+    /// The apps this Mac sends links for. Discord only where it's installed: the iPhone
+    /// waits for a link, and alerts quietly while the Mac is in use, for each of these.
+    @MainActor
+    static func apps(isInstalled: (KnownApp) -> Bool = { AppLauncher.installedBundleIdentifier(for: $0.rawValue) != nil }) -> [String] {
+        KnownApp.allCases.filter { $0 != .discord || isInstalled($0) }.map(\.rawValue)
     }
 
     /// Asks the iPhone to sync now: stamps the record, which the iPhone's

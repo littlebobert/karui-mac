@@ -77,6 +77,14 @@ So `req.iden`'s ts finds the object, and the object gives the channel. A log is 
 
 The workspace's address isn't in the notification or the log object. It is in `~/Library/Application Support/Slack/storage/root-state.json`, plain JSON: `workspaces.<team ID>` has `domain`, `name`, and `url` (`https://<domain>.slack.com/`). The permalink should start from `url` instead of being built from `domain`, which covers Enterprise Grid workspaces with addresses of their own (not yet seen). Slack's Local Storage and IndexedDB hold the same thing, but compressed in LevelDB.
 
+## Discord
+
+Bundle identifier `com.hnc.Discord` (host 0.0.429). Read from Discord's own code on 2027-01-01, not yet from a real notification. Its `discord_notifications` module posts through UserNotifications; for a message, the request's identifier is the message's ID, its thread identifier the channel's, and its user info has `fallbackDeepLink`: `discord://discord.com/channels/<server>/<channel>/<message>`, with `@me` for the server in a direct message. So the link needs no lookup.
+
+- `https://discord.com/channels/…` with the same path is a universal link Discord's iPhone app claims (`/channels/*` in its apple-app-site-association). On the Mac, the `discord://` form opens the app without going through the browser.
+- Discord takes a message's notification away once its channel is opened or read, on any device (it does so on the gateway's `MESSAGE_ACK`).
+- It also removes **all** its notifications each time it loads: opened, updated, or reloaded, several times a day. That isn't a read. The first line of a load in `~/Library/Application Support/discord/logs/renderer_js.log` is `[<local time>] [info]  [default] [BUILD INFO] …`, so a notification gone within a minute of one is left unread.
+
 ## LINE
 
 Bundle identifier `jp.naver.line.mac`. Not feasible. The notification identifies nothing: `req.iden` is `1`, `req.usda` holds only `toastId = 1`, and `req.cate` is `REPLY_CATEGORY`; it carries the sender's name as the title and the text as the body, with no subtitle. And LINE for Mac keeps its data encrypted: its databases are `.edb` files under `~/Library/Containers/jp.naver.line.mac/Data/Library/Containers/jp.naver.line/Data/db/`, whose first bytes are not SQLite's header. Reading them would mean breaking the app's encryption of its own store, which Karui won't do. LINE stays on the iPhone app's existing route, which opens the app.

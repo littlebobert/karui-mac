@@ -3,7 +3,7 @@ import Foundation
 
 /// Opens the app a notification came from, by its Mac bundle, or its website when
 /// the app isn't installed. Only the app, not the thread: the thread needs a link
-/// the harvesters make for Messages, Spark, and Slack.
+/// the harvesters make for Messages, Spark, Slack, and Discord.
 @MainActor
 enum AppLauncher {
     struct Target {

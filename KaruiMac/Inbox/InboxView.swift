@@ -568,7 +568,7 @@ private struct InboxList: View {
         @Bindable var inbox = coordinator.inbox
         Group {
             if inbox.items.isEmpty {
-                EmptyNote(text: L10n.string("Nothing yet. Notifications from Messages, Spark, and Slack appear here as they arrive on this Mac, with what Karui on your iPhone decided about each."))
+                EmptyNote(text: L10n.string("Nothing yet. Notifications from Messages, Spark, Slack, and Discord appear here as they arrive on this Mac, with what Karui on your iPhone decided about each."))
             } else if inbox.filtered.isEmpty {
                 EmptyNote(text: L10n.string("Nothing matches."))
             } else if let openGroupID = inbox.openGroupID, let group = inbox.group(id: openGroupID) {
