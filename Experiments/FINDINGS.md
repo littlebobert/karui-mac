@@ -82,6 +82,8 @@ The workspace's address isn't in the notification or the log object. It is in `~
 Bundle identifier `com.hnc.Discord` (host 0.0.429). Read from Discord's own code on 2027-01-01, not yet from a real notification. Its `discord_notifications` module posts through UserNotifications; for a message, the request's identifier is the message's ID, its thread identifier the channel's, and its user info has `fallbackDeepLink`: `discord://discord.com/channels/<server>/<channel>/<message>`, with `@me` for the server in a direct message. So the link needs no lookup.
 
 - `https://discord.com/channels/…` with the same path is a universal link Discord's iPhone app claims (`/channels/*` in its apple-app-site-association). On the Mac, the `discord://` form opens the app without going through the browser.
+- The Mac titles a server's message "sender (#channel, category)"; the iPhone, "sender (#channel, server)" (seen 2027-01-01), so `LooseMatch` compares the sender, channel, and text.
+- Discord for Mac has no notification for a reaction to one's own message; the iPhone does. It gets the channel's link, by an earlier message from the same channel and server.
 - Discord takes a message's notification away once its channel is opened or read, on any device (it does so on the gateway's `MESSAGE_ACK`).
 - It also removes **all** its notifications each time it loads: opened, updated, or reloaded, several times a day. That isn't a read. The first line of a load in `~/Library/Application Support/discord/logs/renderer_js.log` is `[<local time>] [info]  [default] [BUILD INFO] …`, so a notification gone within a minute of one is left unread.
 

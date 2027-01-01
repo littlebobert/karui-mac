@@ -28,6 +28,8 @@ final class AppCoordinator {
     /// The verdicts looked up in Spark since launch, by fingerprint: how many times,
     /// and when last. A miss is looked up again later (see `linkFromVerdicts`).
     private var verdictLinkAttempts: [String: VerdictLinkAttempt] = [:]
+    /// The iPhone's Discord notifications given their channel's link since launch.
+    private var discordChannelsTried: Set<String> = []
     /// An app may announce an item before it has saved it, so a miss is tried again.
     private static let harvestRetryDelays: [Duration] = [.seconds(10), .seconds(60)]
     private lazy var verdicts = VerdictStore(
@@ -39,6 +41,7 @@ final class AppCoordinator {
                 // Only the iPhone got these; it doesn't send its translations.
                 for id in added { self.translations.translate(id, in: self.inbox) }
                 self.linkFromVerdicts(verdicts)
+                self.linkDiscordChannels(verdicts)
                 self.holdDownBulkMail()
                 self.noteVerdictsArrived(verdicts)
                 self.bannerIfAtMac(added)
@@ -708,6 +711,43 @@ final class AppCoordinator {
             guard found > 0 || retries < wanted.count else { return }
             let again = retries == 0 ? "" : " (\(retries) looked up again)"
             SafeDiagnosticLog.shared.record("harvest: Spark from the iPhone's verdicts, \(found) of \(wanted.count) found\(again)")
+        }
+    }
+
+    /// How long this Mac's own copy of a Discord message, or another Mac's link for it,
+    /// gets to arrive before the iPhone's takes its channel's link instead.
+    private static let discordChannelDelay: Duration = .seconds(30)
+
+    /// Links to the channel for the Discord notifications only the iPhone got, as
+    /// reactions are (`DiscordLink.channel`).
+    private func linkDiscordChannels(_ verdicts: [VerdictRecord], now: Date = Date()) {
+        let waiting = verdicts.filter {
+            $0.deletedAt == nil && Inbox.appName($0.app) == KnownApp.discord.rawValue
+                && now.timeIntervalSince($0.triagedAt) < DeepLinkRecord.lifetime
+                && DiscordTitle($0.title).place != nil && !discordChannelsTried.contains($0.fingerprint)
+        }
+        guard !waiting.isEmpty else { return }
+        Task { [weak self] in
+            try? await Task.sleep(for: Self.discordChannelDelay)
+            guard let self else { return }
+            var linked = 0
+            for verdict in waiting {
+                guard let item = self.inbox.items.first(where: { $0.fingerprint == verdict.fingerprint }), item.link == nil,
+                      let channel = DiscordLink.channel(for: verdict.title, knownFrom: self.inbox.items),
+                      self.discordChannelsTried.insert(verdict.fingerprint).inserted else { continue }
+                if let link = await self.sync.fetchLink(fingerprint: verdict.fingerprint, deliveredNear: verdict.triagedAt) {
+                    self.inbox.setLink(link)
+                    continue
+                }
+                let link = DeepLinkRecord(
+                    fingerprint: verdict.fingerprint, app: KnownApp.discord.rawValue, url: channel,
+                    opensExactContent: false, deliveredAt: verdict.triagedAt
+                )
+                self.inbox.setLink(link)
+                _ = await self.sync.send(link)
+                linked += 1
+            }
+            if linked > 0 { SafeDiagnosticLog.shared.record("harvest: Discord, \(linked) linked to the channel, by an earlier message there") }
         }
     }
 

@@ -57,6 +57,33 @@ final class DiscordLinkTests: XCTestCase {
         XCTAssertEqual(DiscordLink.macURL(for: other), other)
     }
 
+    /// A reaction reaches only the iPhone: it opens the channel, once a message there
+    /// has been linked.
+    @MainActor
+    func testAReactionTakesItsChannelFromAnEarlierMessage() {
+        func item(_ app: String, _ title: String, url: String, exact: Bool = true) -> Inbox.Item {
+            let date = Date(timeIntervalSince1970: 1_798_800_000)
+            var item = Inbox.Item(id: url, app: app, fingerprint: url, title: "Mika (#random, Text Channels)", subtitle: nil, body: "Hi", deliveredAt: date)
+            item.link = DeepLinkRecord(fingerprint: url, app: app, url: URL(string: url)!, opensExactContent: exact, deliveredAt: date)
+            item.verdict = VerdictRecord(fingerprint: url, app: app, category: "summary", interest: nil, reason: "", triagedAt: date, isUnread: false, title: title, body: "Hi")
+            return item
+        }
+        let items = [
+            item("Discord", "Mika (#random, Book Club)", url: "https://discord.com/channels/99/98/97"),
+            item("Discord", "Mika (#random, Hiking Club)", url: "https://discord.com/channels/11/22", exact: false),
+            item("Discord", "Mika (#random, Hiking Club)", url: "https://discord.com/channels/11/22/33"),
+        ]
+        XCTAssertEqual(
+            DiscordLink.channel(for: "Ken (#random, Hiking Club)", knownFrom: items)?.absoluteString,
+            "https://discord.com/channels/11/22"
+        )
+        XCTAssertNil(DiscordLink.channel(for: "Ken (#general, Hiking Club)", knownFrom: items))
+        XCTAssertNil(DiscordLink.channel(for: "Ken", knownFrom: items))
+        XCTAssertEqual(
+            DiscordLink.macURL(for: URL(string: "https://discord.com/channels/11/22")!).absoluteString, "discord://discord.com/channels/11/22"
+        )
+    }
+
     // MARK: A notification leaving Notification Center
 
     private let tokyo = TimeZone(identifier: "Asia/Tokyo")!

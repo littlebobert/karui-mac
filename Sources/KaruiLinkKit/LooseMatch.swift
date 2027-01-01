@@ -24,13 +24,14 @@ public enum LooseMatch {
 
     /// Either way round. The same sender and text, the iPhone sending the subject
     /// and body as one text, subject first; or, in Slack, the same post or direct
-    /// message.
+    /// message; or, in Discord, the same message in a server's channel.
     public static func sameNotification(app: String, _ one: Fields, _ other: Fields) -> Bool {
         if app == KnownApp.slack.rawValue,
            slackPost(one, other) || slackPost(other, one) || slackDirectMessage(one, other) || slackDirectMessage(other, one)
             || slackGroupMessage(one, other) || slackGroupMessage(other, one) {
             return true
         }
+        if app == KnownApp.discord.rawValue, discordMessage(one, other) { return true }
         let title = NotificationFingerprint.normalize(one.title)
         guard !title.isEmpty, title == NotificationFingerprint.normalize(other.title) else { return false }
         let body = NotificationFingerprint.normalize(one.body), otherBody = NotificationFingerprint.normalize(other.body)
@@ -159,6 +160,23 @@ public enum LooseMatch {
     /// How Slack for iPhone titles a reply in a direct message's thread, normalized.
     private static let slackThreadReplyPrefix = "reply from "
 
+    /// A Discord message in a server's channel: the iPhone's is titled "sender
+    /// (#channel, server)", the Mac's "sender (#channel, category)", or by the sender
+    /// with the channel as its subtitle. So: the same sender, channel, and text. A
+    /// direct message is titled by the sender on both.
+    public static func discordMessage(_ one: Fields, _ other: Fields) -> Bool {
+        let title = DiscordTitle(one.title, subtitle: one.subtitle)
+        let otherTitle = DiscordTitle(other.title, subtitle: other.subtitle)
+        guard !title.sender.isEmpty, title.sender == otherTitle.sender,
+              let channel = title.channel, channel == otherTitle.channel else { return false }
+        let text = NotificationFingerprint.normalize(one.body), otherText = NotificationFingerprint.normalize(other.body)
+        guard !text.isEmpty, !otherText.isEmpty else { return false }
+        if text == otherText { return true }
+        let start = trimmingEllipsis(Substring(text)), otherStart = trimmingEllipsis(Substring(otherText))
+        let length = min(start.count, otherStart.count)
+        return length >= sharedStartLength && start.prefix(length) == otherStart.prefix(length)
+    }
+
     /// The iPhone's text against the Mac's, each cut short at its own length. A bot's
     /// post has no "sender: " before it, and its own text may hold ": ", as in "Tag:
     /// release": so the Mac's text as it is, or after the first ": ".
@@ -170,5 +188,32 @@ public enum LooseMatch {
             let length = min(phoneText.count, text.count, 80)
             return length > 0 && phoneText.prefix(length) == text.prefix(length)
         }
+    }
+}
+
+/// Who sent a Discord message and where, from its notification's title, normalized.
+public struct DiscordTitle: Equatable, Sendable {
+    public let sender: String
+    /// Without the "#"; nil in a direct message.
+    public let channel: String?
+    /// The channel with what follows it, as "random, above avalon": on the iPhone the
+    /// server, so this names one channel there. Nil without both.
+    public let place: String?
+
+    public init(_ title: String?, subtitle: String? = nil) {
+        let title = NotificationFingerprint.normalize(title)
+        // Names may hold parentheses too: the channel's start with "(#".
+        if title.hasSuffix(")"), let open = title.range(of: " (#") {
+            sender = String(title[..<open.lowerBound])
+            let inside = title[open.upperBound...].dropLast()
+            let comma = inside.range(of: ", ")
+            channel = String(inside[..<(comma?.lowerBound ?? inside.endIndex)])
+            place = comma == nil ? nil : String(inside)
+            return
+        }
+        sender = title
+        place = nil
+        let subtitle = NotificationFingerprint.normalize(subtitle)
+        channel = subtitle.isEmpty ? nil : String(subtitle.drop { $0 == "#" })
     }
 }

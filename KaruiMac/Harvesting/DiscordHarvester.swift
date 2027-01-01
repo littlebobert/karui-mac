@@ -80,11 +80,31 @@ enum DiscordLink {
         URL(string: "https://discord.com/channels/\(message.server)/\(message.channelID)/\(message.messageID)")!
     }
 
+    /// The channel the message is in.
+    static func channelURL(_ message: Message) -> URL {
+        URL(string: "https://discord.com/channels/\(message.server)/\(message.channelID)")!
+    }
+
     /// What the Mac opens for a link: Discord's own, since the web address would open
     /// in the browser here. Anything else opens as it is.
     static func macURL(for url: URL) -> URL {
-        guard let message = message(link: url.absoluteString) else { return url }
-        return URL(string: "discord://discord.com/channels/\(message.server)/\(message.channelID)/\(message.messageID)") ?? url
+        guard let match = url.absoluteString.wholeMatch(
+            of: /https:\/\/(discord\.com\/channels\/(?:@me|\d+)\/\d+(?:\/\d+)?)/
+        ) else { return url }
+        return URL(string: "discord://\(match.1)") ?? url
+    }
+
+    /// The channel a notification only the iPhone got is from, when an earlier message
+    /// there was linked: Discord for Mac doesn't announce a reaction to the person's
+    /// own message, and the iPhone's title names the channel and server but no IDs.
+    @MainActor
+    static func channel(for title: String?, knownFrom items: [Inbox.Item]) -> URL? {
+        guard let place = DiscordTitle(title).place else { return nil }
+        return items.lazy
+            .filter { $0.app == KnownApp.discord.rawValue && $0.link?.opensExactContent == true }
+            .filter { DiscordTitle($0.verdict?.title).place == place }
+            .compactMap { $0.link.flatMap { message(link: $0.url.absoluteString) } }
+            .first.map(channelURL)
     }
 }
 

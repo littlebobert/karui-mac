@@ -187,4 +187,41 @@ final class LooseMatchTests: XCTestCase {
         let otherText = LooseMatch.Fields(title: "Kotoba", subtitle: "Sam Reyes", body: "see you then")
         XCTAssertFalse(LooseMatch.sameNotification(app: "Slack", phone, otherText))
     }
+
+    /// Discord names the server after the channel on the iPhone, and the channel's
+    /// category on the Mac.
+    func testADiscordMessageInAServerMatches() {
+        let phone = LooseMatch.Fields(title: "Mika (#random, Hiking Club)", subtitle: nil, body: "See you at 7")
+        let category = LooseMatch.Fields(title: "Mika (#random, Text Channels)", subtitle: nil, body: "See you at 7")
+        let noCategory = LooseMatch.Fields(title: "Mika (#random)", subtitle: nil, body: "See you at 7")
+        let asSubtitle = LooseMatch.Fields(title: "Mika", subtitle: "#random", body: "See you at 7")
+        for mac in [category, noCategory, asSubtitle] {
+            XCTAssertTrue(LooseMatch.sameNotification(app: "Discord", phone, mac))
+            XCTAssertTrue(LooseMatch.sameNotification(app: "Discord", mac, phone))
+        }
+        XCTAssertFalse(LooseMatch.sameNotification(app: "Slack", phone, category), "only Discord")
+        for other in [
+            LooseMatch.Fields(title: "Ken (#random, Text Channels)", subtitle: nil, body: "See you at 7"),
+            LooseMatch.Fields(title: "Mika (#general, Text Channels)", subtitle: nil, body: "See you at 7"),
+            LooseMatch.Fields(title: "Mika (#random, Text Channels)", subtitle: nil, body: "See you at 8"),
+            LooseMatch.Fields(title: "Mika", subtitle: nil, body: "See you at 7"),
+        ] {
+            XCTAssertFalse(LooseMatch.sameNotification(app: "Discord", phone, other), other.title ?? "")
+        }
+    }
+
+    func testALongDiscordMessageMatchesAsFarAsBothGo() {
+        let phone = LooseMatch.Fields(title: "Mika (#random, Hiking Club)", subtitle: nil, body: "The train leaves at nine, so let's meet by the south gate")
+        let mac = LooseMatch.Fields(title: "Mika (#random, Text)", subtitle: nil, body: "The train leaves at nine, so let's…")
+        XCTAssertTrue(LooseMatch.sameNotification(app: "Discord", phone, mac))
+    }
+
+    func testDiscordTitles() {
+        let title = DiscordTitle("Mika (she/her) (#random, Hiking (Osaka))")
+        XCTAssertEqual(title.sender, "mika (she/her)")
+        XCTAssertEqual(title.channel, "random")
+        XCTAssertEqual(title.place, "random, hiking (osaka)")
+        XCTAssertNil(DiscordTitle("Mika").channel)
+        XCTAssertNil(DiscordTitle("Mika (#random)").place)
+    }
 }
